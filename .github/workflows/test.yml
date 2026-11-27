@@ -1,0 +1,39 @@
+# Smoke test: build real boards with this commit of the tool (no deploy). Single board: pi400; revision folders: pi4.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        repo: [dpetzel/pi400-boardview, dpetzel/pi4-boardview]
+    runs-on: ubuntu-latest
+    container:
+      image: kicad/kicad:10.0
+      options: --user root
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: tool
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ matrix.repo }}
+          path: project
+      - name: Build site
+        run: |
+          python3 tool/boardview.py site -C project -o _site
+          test -s _site/index.html
+          find _site -type f | sort
+      - name: Export one board
+        run: |
+          pcb=$(find project -name '*.kicad_pcb' -not -path '*/.*' | sort | head -1)
+          python3 tool/boardview.py export "$pcb" -o out/ -o out/copy.html --no-photo
+          test -s out/copy.html && ls out/*.brd
