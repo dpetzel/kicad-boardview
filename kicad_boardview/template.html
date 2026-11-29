@@ -17,7 +17,9 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 #info .hd{display:flex;align-items:center;gap:8px}
 #info .ttl{font-size:16px;font-weight:600;color:var(--acc);overflow-wrap:anywhere}
 #info .x{margin-left:auto;border:0;background:none;color:var(--mut);font-size:20px;line-height:1;padding:0 2px;cursor:pointer}
-#info .x:hover{color:var(--fg)}
+#info .x:hover,#info .cp:hover{color:var(--fg)}
+#info .cp{margin-left:auto;border:0;background:none;color:var(--mut);font:12px system-ui,sans-serif;padding:0 2px;cursor:pointer;white-space:nowrap}
+#info .cp+.x{margin-left:0}
 #info .tag{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--unk);color:var(--unk);white-space:nowrap}
 #info .sub{margin:1px 0 0;overflow-wrap:anywhere}
 #info dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:8px 0 0}
@@ -64,7 +66,7 @@ document.title=(BV.name||BV.title)+' boardview';$('ttl').textContent=(BV.name||B
 {const R=BV.revs||[],rs=$('rev');   // revision switcher: only on the hosted site, where the sibling revisions exist
  if(R.length>1&&/^https?:$/.test(location.protocol)){
   rs.innerHTML=R.map(r=>'<option value="'+r.href+'"'+(r.id===BV.rev?' selected':'')+'>'+r.label+'</option>').join('')+'<option value="../">All revisions…</option>';
-  rs.hidden=false;rs.onchange=()=>{location.href=rs.value;};}else rs.remove();}
+  rs.hidden=false;rs.onchange=()=>{location.href=rs.value+(rs.value==='../'?'':location.hash);};}else rs.remove();}   // switching revision keeps the deeplink
 const IMGS={};for(const s in PHOTOS){IMGS[s]=new Image();IMGS[s].onload=()=>draw();IMGS[s].src=PHOTOS[s].src;}
 if(!Object.keys(PHOTOS).length)$('photoctl').remove();
 if(!PHOTOS.B&&!PARTS.some(p=>p.side==='B'))$('sB').parentNode.remove();
@@ -138,12 +140,31 @@ function pickPad(X,Y){if(!$('pads').checked)return null;const[x,y]=W(X,Y);let be
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[e,f]=P[j];if((b>y)!==(f>y)&&x<a+(y-b)*(e-a)/(f-b))c=!c;}return c;}
 const HINT='Click a part for details, or a pad or via to highlight its net.';
 const HIDDEN_FIELDS=new Set(['KiLib_Generator']);   // tooling metadata, not useful to a reader
-const head=(t,tag)=>'<div class="hd"><span class="ttl">'+t+'</span>'+(tag||'')+'<button class="x" data-close title="Close">×</button></div>';
+const head=(t,tag)=>'<div class="hd"><span class="ttl">'+t+'</span>'+(tag||'')+'<button class="cp" data-link title="Copy a link that opens this view">copy link</button><button class="x" data-close title="Close">×</button></div>';
+// deeplinks: the URL hash always describes the selection (#part=U3, #part=U3&pad=5, #net=GND, #via=x,y), so the address
+// bar is a shareable link; opening one restores it
+function setHash(o){const h=o?new URLSearchParams(o).toString().replace(/%2C/g,','):'';
+ try{history.replaceState(null,'',h?'#'+h:location.pathname+location.search);}catch(e){}}
+function focusAt(x,y){sc=Math.max(sc,25*DPR());ox=cv.width/2-mir()*x*sc;oy=cv.height/2-y*sc;}
+function openLink(){const H=new URLSearchParams(location.hash.slice(1)),pr=H.get('part'),pd=H.get('pad'),n=H.get('net'),v=H.get('via');
+ hits=new Set();selNet=null;selVia=null;sel=null;
+ const miss=t=>{$('info').innerHTML=head('Not found','')+'<div class="sub m">'+esc(t)+' is not on this board.</div>';draw();};
+ if(pr){const p=PARTS.find(p=>p.ref===pr);if(!p)return miss(pr);setSide(p.side);focusAt(p.x,p.y);
+  const q=pd!==null&&p.pads.find(q=>q[0]===pd&&q[7]);if(q)showNet(q[7],p,q);else show(p);return;}
+ if(n){if(!NETS[n])return miss('Net '+n);const ps=PARTS.filter(p=>p.pads.some(q=>q[7]===n));
+  if(ps.length&&!ps.some(p=>p.side===side))setSide(ps[0].side);showNet(n);return;}
+ if(v){const[x,y]=v.split(',').map(Number);let b=null,bd=1e9;for(const w of VIAS){const d=Math.hypot(w[0]-x,w[1]-y);if(d<bd){bd=d;b=w;}}
+  if(!b||bd>.05)return miss('Via at '+v);focusAt(b[0],b[1]);showVia(b);return;}
+ show(null);}
+async function copyLink(b){const u=location.href;let ok=false;
+ try{await navigator.clipboard.writeText(u);ok=true;}catch(e){}
+ if(!ok){prompt('Copy this link:',u);return;}
+ b.textContent='copied ✓';setTimeout(()=>{b.textContent='copy link';},1500);}
 const padRows=p=>{const seen=new Set(),R=[];   // one row per pad number+net; unnumbered pads only if on a net
  for(const q of p.pads){const k=q[0]+'\0'+q[7];if(!q[0]&&!q[7])continue;if(q[0]){if(seen.has(k))continue;seen.add(k);}R.push(q);}return R;};
 const padName=n=>n?esc(n):'<i class="m">unnumbered</i>';
 const netBtn=n=>'<button class="lnk" data-net="'+esc(n)+'">'+esc(n)+'</button>';
-function show(p){sel=p;if(!p){$('info').textContent=HINT;draw();return;}
+function show(p){sel=p;setHash(p&&{part:p.ref});if(!p){$('info').textContent=HINT;draw();return;}
  const tag=unident(p)?'<span class="tag" title="Reference designator not yet identified">unidentified</span>':'';
  let h=head(esc(p.ref),tag);
  if(p.val&&p.val!==p.fp)h+='<div class="sub">'+esc(p.val)+'</div>';
@@ -159,21 +180,22 @@ function show(p){sel=p;if(!p){$('info').textContent=HINT;draw();return;}
    R.map(q=>'<span>'+padName(q[0])+'</span><span>'+(q[7]?netBtn(q[7]):'<span class="m">—</span>')+'</span>').join('')+'</div></details>';}
  h+='<div class="ft">'+p.x.toFixed(2)+', '+p.y.toFixed(2)+' mm · '+p.rot+'°</div>';
  $('info').innerHTML=h;draw();}
-function showNet(n,p,q){selNet=n;sel=null;const G=new Map();   // part -> its pads on this net
+function showNet(n,p,q){selNet=n;sel=p||null;setHash(p?{part:p.ref,pad:q[0]}:{net:n});const G=new Map();   // part -> its pads on this net
  for(const r of PARTS)for(const t of r.pads)if(t[7]===n){if(!G.has(r))G.set(r,[]);if(!G.get(r).includes(t[0]))G.get(r).push(t[0]);}
  const pins=[...G.values()].reduce((a,b)=>a+b.length,0);
  let h=head(esc(n),'<span class="m">net</span>')+'<div class="sub m">'+pins+' pin'+(pins!==1?'s':'')+' on '+G.size+' part'+(G.size!==1?'s':'')+'</div>';
  if(p)h+='<dl><dt>Clicked</dt><dd>'+esc(p.ref)+' pad '+esc(q[0])+'</dd></dl>';
  h+='<details open><summary>Parts</summary><div class="grid">'+[...G].map(([r,L])=>'<span>'+esc(r.ref)+'</span><span>'+L.map(padName).join(', ')+'</span>').join('')+'</div></details>';
  $('info').innerHTML=h;draw();}
-function showVia(v){selVia=v;sel=null;selNet=v[3]||null;
+function showVia(v){selVia=v;sel=null;selNet=v[3]||null;setHash({via:v[0].toFixed(3)+','+v[1].toFixed(3)});
  const nv=v[3]?VIAS.filter(w=>w[3]===v[3]).length:1;
  let h=head('Via')+'<dl><dt>Net</dt><dd>'+(v[3]?netBtn(v[3]):'<span class="m">none</span>')+'</dd>'+
   (v[3]?'<dt>Vias on net</dt><dd>'+nv+'</dd>':'')+'<dt>Diameter</dt><dd>'+v[2]+' mm</dd></dl>'+
   '<div class="ft">'+v[0].toFixed(2)+', '+v[1].toFixed(2)+' mm · press F / Top–Bottom to flip; the via stays in place</div>';
  $('info').innerHTML=h;draw();}
 $('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- if(b.hasAttribute('data-close')){hits=new Set();selNet=null;selVia=null;show(null);}else if(b.dataset.net)showNet(b.dataset.net);};
+ if(b.hasAttribute('data-close')){hits=new Set();selNet=null;selVia=null;show(null);}else if(b.hasAttribute('data-link'))copyLink(b);
+ else if(b.dataset.net){selVia=null;showNet(b.dataset.net);}};
 function setSide(s){if(s===side)return;const at=selVia&&S(selVia[0],selVia[1])[0];
  side=s;$('sF').classList.toggle('on',s==='F');$('sB').classList.toggle('on',s==='B');
  if(selVia)ox=at-mir()*selVia[0]*sc;else fit();draw();}
@@ -196,13 +218,14 @@ cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinc
 function zoomAt(X,Y,f){const ns=Math.max(.5,Math.min(400*DPR(),sc*f));ox=X-(X-ox)*ns/sc;oy=Y-(Y-oy)*ns/sc;sc=ns;draw();}
 cv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX*DPR(),e.clientY*DPR(),Math.exp(-e.deltaY*0.0015));};
 cv.ondblclick=()=>{fit();draw();};
-$('q').oninput=()=>{const t=$('q').value.trim().toLowerCase();hits=new Set();selNet=null;sel=null;selVia=null;
+$('q').oninput=()=>{const t=$('q').value.trim().toLowerCase();hits=new Set();selNet=null;sel=null;selVia=null;setHash(null);
  const nm=NETNAMES.find(n=>n.toLowerCase()===t);if(nm){showNet(nm);return;}
  if(t)for(const p of PARTS)if(p.ref.toLowerCase().includes(t)||p.val.toLowerCase().includes(t))hits.add(p);
  if(hits.size&&![...hits].some(p=>p.side===side))setSide([...hits][0].side);
- if(hits.size===1){const p=[...hits][0];sc=Math.max(sc,25*DPR());ox=cv.width/2-mir()*p.x*sc;oy=cv.height/2-p.y*sc;show(p);}else draw();};
+ if(hits.size===1){const p=[...hits][0];focusAt(p.x,p.y);show(p);}else draw();};
 for(const id of['photo','op','pads','outl','labs','trk','other','unk'])if($(id))$(id).oninput=draw;   // photo controls are removed when there are no photos
 $('mir').oninput=()=>{fit();draw();};
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',draw);
-addEventListener('resize',()=>{size();fit();draw();});$('info').textContent=HINT;size();fit();draw();
+addEventListener('resize',()=>{size();fit();draw();});addEventListener('hashchange',openLink);
+size();fit();if(location.hash.length>1)openLink();else{$('info').textContent=HINT;draw();}
 </script></body></html>
