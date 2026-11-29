@@ -3,7 +3,7 @@
 Turns a KiCad board (`.kicad_pcb`) into a boardview for repair work:
 
 * a **self-contained HTML viewer**: top/bottom sides, search, click a part for its details or a pad to highlight its
-  net, copper, photo underlay, unidentified parts highlighted. One file, works offline.
+  net, copper, photo underlay, unidentified parts highlighted, [shareable deeplinks](#deeplinks). One file, works offline.
 * an **OpenBoardView `.brd`** ("BRDOUT:" variant) for [OpenBoardView](https://github.com/OpenBoardView/OpenBoardView).
 
 Made for reverse-engineered boards, where most of the board is a photo with some parts placed on it, and many pads
@@ -71,6 +71,20 @@ name = "..."                            # viewer title for this board, instead o
 
 Without `[[board]]` entries the boards are discovered: the one `.kicad_pcb` in the project root, else one per
 revision folder (`1.4/`, `1.5/`, ...: a folder named like a version number, holding one `.kicad_pcb`).
+
+## Deeplinks
+
+The address bar follows what's selected, so the URL is always a link to the current view (or use **copy link** in the
+info panel). Opening one switches to the right side, zooms to the part and highlights it:
+
+| Hash | Opens |
+|---|---|
+| `#part=U3` | part U3 selected |
+| `#part=U3&pad=5` | U3 selected, the net on its pad 5 highlighted |
+| `#net=GND` | net GND highlighted |
+| `#via=12.300,45.600` | the via at those board coordinates (mm) |
+
+Switching revision keeps the hash; a part or net missing from that revision shows "not found".
 
 ## Board conventions
 
