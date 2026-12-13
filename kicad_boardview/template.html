@@ -8,6 +8,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 select{padding:5px 6px;border-radius:6px;border:1px solid #8884;background:var(--bg);color:var(--fg);font:inherit}
 input[type=text]{padding:6px 8px;border-radius:6px;border:1px solid #8884;background:var(--bg);color:var(--fg);width:210px;max-width:100%}
 label{display:flex;gap:6px;align-items:center;color:var(--mut)}
+#photoctl.off{opacity:.45}
 .seg{display:inline-flex;border:1px solid #8886;border-radius:6px;overflow:hidden}
 .seg button{border:0;background:transparent;color:var(--fg);padding:5px 12px;cursor:pointer;font:inherit}
 .seg button.on{background:var(--acc);color:#fff}
@@ -107,6 +108,8 @@ function drawPart(p,faint){const ACC=css('--acc'),PAD=css('--pad'),SEL=css('--se
   ctx.font=fs+'px system-ui';ctx.fillStyle=isSel||hit?SEL:'#fff';ctx.strokeStyle='#000';ctx.lineWidth=3*DPR();ctx.strokeText(p.ref,X+4,Y-4);ctx.fillText(p.ref,X+4,Y-4);}
  ctx.globalAlpha=1;}
 function draw(){const SEL=css('--sel'),TRK=css('--trk'),EDGE=css('--edge'),ACC=css('--acc');
+  const pc=$('photoctl');if(pc){const no=!PHOTOS[side];   // a side without a photo: grey the photo controls out
+   $('photo').disabled=$('op').disabled=no;pc.classList.toggle('off',no);pc.title=no?'No photo of the '+(side==='F'?'top':'bottom')+' side':'';}
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
  const P=PHOTOS[side],I=IMGS[side];
  if(P&&$('photo').checked&&I&&I.complete&&I.naturalWidth){ctx.save();ctx.globalAlpha=$('op').value/100;ctx.translate(ox,oy);ctx.scale(mir()*sc,sc);ctx.drawImage(I,P.x,P.y,P.w,P.h);ctx.restore();}
