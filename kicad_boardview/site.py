@@ -4,6 +4,7 @@ import glob, html, os, re, shutil, sys, tomllib
 from . import board as bv
 from .brd import build_brd
 from .html import build_html, notice_html, repo_link  # noqa: F401  (notice_html: used by cli)
+from .preview import build_preview
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = 'boardview.toml'
@@ -94,9 +95,10 @@ def build_site(root, out, photo=None, derive=None):
             d['name'] = board_name(cfg, b)
         export(d, [out], photo=photo, notice=notice)
         shutil.copyfile(os.path.join(out, d['title'] + '-boardview.html'), os.path.join(out, 'index.html'))
+        write_preview(d, out)
         return
     nav = [{'id': b['id'], 'label': b['label'], 'href': '../%s/' % b['id']} for b in boards]
-    cards = []
+    cards, root_preview = [], None
     for b in boards:                # <site>/<id>/ per board, <site>/ lists them
         d = bv.load(b['pcb'], derive=derive)
         d.update(rev=b['id'], revs=nav)
@@ -105,9 +107,22 @@ def build_site(root, out, photo=None, derive=None):
         sub = os.path.join(out, b['id'])
         export(d, [sub], photo=photo, notice=notice)
         shutil.copyfile(os.path.join(sub, d['title'] + '-boardview.html'), os.path.join(sub, 'index.html'))
+        if write_preview(d, sub) and not root_preview:   # <site>/preview.svg: the first board's
+            root_preview = shutil.copyfile(os.path.join(sub, 'preview.svg'), os.path.join(out, 'preview.svg'))
         cards.append(_card(b, d))
     write(os.path.join(out, 'index.html'), _landing(cfg, cards))
     print('%s: %d boards (%s)' % (os.path.join(out, 'index.html'), len(boards), ', '.join(b['id'] for b in boards)))
+
+
+def write_preview(d, out):
+    """<out>/preview.svg, a line drawing of the board for link cards. False if there is nothing to draw."""
+    svg = build_preview(d)
+    if not svg:
+        return False
+    path = os.path.join(out, 'preview.svg')
+    write(path, svg)
+    print('%s: %d KB' % (path, (len(svg) + 1023) // 1024))
+    return True
 
 
 def _card(b, d):
