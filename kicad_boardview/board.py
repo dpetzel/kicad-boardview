@@ -11,6 +11,13 @@ SHAPES = {pcbnew.PAD_SHAPE_CIRCLE: 'circle', pcbnew.PAD_SHAPE_OVAL: 'oval'}
 STD_FIELDS = {'Reference', 'Value', 'Footprint', 'Datasheet', 'Description'}
 
 
+def _shown(name, text):
+    """Fields for the viewer: the non-standard ones, and Datasheet when it's a web link (not a local file)."""
+    if name == 'Datasheet':
+        return text.lower().startswith(('http://', 'https://'))
+    return bool(text) and name not in STD_FIELDS
+
+
 def load(pcb, derive=True):
     """Plain data in mm, KiCad orientation (Y down):
       parts    [{ref, val, fp, x, y, rot, side, bbox, fields, pads: [[num, shape, x, y, w, h, angle, net, smd|tht(, poly)]]}]
@@ -41,7 +48,7 @@ def load(pcb, derive=True):
         parts.append({'ref': fp.GetReference(), 'val': fp.GetValue(), 'fp': str(fp.GetFPID().GetUniStringLibItemName()),
                       'x': _r(pos.x), 'y': _r(pos.y), 'rot': round(fp.GetOrientationDegrees(), 2), 'side': side,
                       'bbox': [_r(bb.GetLeft()), _r(bb.GetTop()), _r(bb.GetRight()), _r(bb.GetBottom())],
-                      'fields': {f.GetName(): f.GetText() for f in fp.GetFields() if f.GetName() not in STD_FIELDS and f.GetText()},
+                      'fields': {f.GetName(): f.GetText() for f in fp.GetFields() if _shown(f.GetName(), f.GetText())},
                       'pads': pads})
     parts.sort(key=lambda p: p['ref'])
 
