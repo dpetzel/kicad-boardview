@@ -133,9 +133,14 @@ function drawReadings(){if(!$('rd')||!$('rd').checked)return;const OK=css('--ok'
   ctx.fillStyle='#fff';ctx.font='700 '+12*d+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,X,Y);ctx.textAlign='start';ctx.textBaseline='alphabetic';ctx.globalAlpha=1;}}
 const RDTAG={good:'confirmed',prov:'one unit only',fault:'fault',need:'needs a reading'};
 const probe=q=>esc(q.ref)+' pad '+esc(q.pad)+(q.side!==side&&!q.tht?' ('+(q.side==='F'?'top':'bottom')+')':'');
-function rdHtml(L){if(!L.length)return'';const ord={good:0,prov:0,need:1,fault:2};
- return'<details open><summary>Known readings</summary>'+[...L].sort((a,b)=>ord[rdKind(a)]-ord[rdKind(b)]).map(r=>{const k=rdKind(r);
-  return'<div class="rd '+k+(r===selRead?' on':'')+'" data-rdbox="'+READ.indexOf(r)+'"><span class="st">'+RDTAG[k]+(r.units>1?' · '+r.units+' units':'')+'</span><span class="v">'+(r.value?esc(r.value):'?')+'</span> <span class="m">'+esc(r.mode)+(r.state?' · '+esc(r.state):'')+'</span>'+
+const atPad=(s,p,q)=>!!s&&!!p&&!!q&&PARTS[s.part]===p&&s.pad===q[0]&&s.x===q[2]&&s.y===q[3];
+// nearest first: red probe on the clicked pad, black probe on it, the same part, then the rest of the net
+const rdNear=(r,p,q)=>atPad(r.red,p,q)?0:atPad(r.black,p,q)?1:p&&PARTS[r.red.part]===p?2:3;
+function rdHtml(L,p,q){if(!L.length)return'';const ord={good:0,prov:0,need:1,fault:2};let grp=null;
+ const N=q?['This pad','This pad, black probe','Elsewhere on '+esc(p.ref),'Elsewhere on this net']:null;
+ return'<details open><summary>Known readings</summary>'+[...L].sort((a,b)=>(q?rdNear(a,p,q)-rdNear(b,p,q):0)||ord[rdKind(a)]-ord[rdKind(b)]).map(r=>{const k=rdKind(r),g=q?rdNear(r,p,q):null;
+  const hd=N&&g!==grp?'<div class="m" style="margin-top:6px">'+N[g]+'</div>':'';grp=g;
+  return hd+'<div class="rd '+k+(r===selRead?' on':'')+'" data-rdbox="'+READ.indexOf(r)+'"><span class="st">'+RDTAG[k]+(r.units>1?' · '+r.units+' units':'')+'</span><span class="v">'+(r.value?esc(r.value):'?')+'</span> <span class="m">'+esc(r.mode)+(r.state?' · '+esc(r.state):'')+'</span>'+
    '<div>'+esc(r.point)+'</div><div><span class="pr"></span>'+probe(r.red)+(r.black?' &nbsp;<span class="pr k"></span>'+probe(r.black):'')+' &nbsp;<button class="lnk" data-rd="'+READ.indexOf(r)+'">show probes</button></div>'+
    (r.meaning?'<div class="m">'+esc(r.meaning)+'</div>':'')+'</div>';}).join('')+'</details>';}
 const rdPart=p=>{const i=PARTS.indexOf(p);return READ.filter(r=>r.red.part===i||(r.black&&r.black.part===i));};
@@ -191,7 +196,7 @@ function openLink(){const H=new URLSearchParams(location.hash.slice(1)),pr=H.get
  hits=new Set();selNet=null;selVia=null;sel=null;
  const miss=t=>{$('info').innerHTML=head('Not found','')+'<div class="sub m">'+esc(t)+' is not on this board.</div>';draw();};
  if(pr){const p=PARTS.find(p=>p.ref===pr);if(!p)return miss(pr);setSide(p.side);focusAt(p.x,p.y);
-  const q=pd!==null&&p.pads.find(q=>q[0]===pd&&q[7]);if(q)showNet(q[7],p,q);else show(p);return;}
+  const q=pd&&(p.pads.find(q=>q[0]===pd&&q[7])||p.pads.find(q=>q[0]===pd));if(q&&q[7])showNet(q[7],p,q);else show(p,q||undefined);return;}
  if(n){if(!NETS[n])return miss('Net '+n);const ps=PARTS.filter(p=>p.pads.some(q=>q[7]===n));
   if(ps.length&&!ps.some(p=>p.side===side))setSide(ps[0].side);showNet(n);return;}
  if(v){const[x,y]=v.split(',').map(Number);let b=null,bd=1e9;for(const w of VIAS){const d=Math.hypot(w[0]-x,w[1]-y);if(d<bd){bd=d;b=w;}}
@@ -205,7 +210,7 @@ const padRows=p=>{const seen=new Set(),R=[];   // one row per pad number+net; un
  for(const q of p.pads){const k=q[0]+'\0'+q[7];if(!q[0]&&!q[7])continue;if(q[0]){if(seen.has(k))continue;seen.add(k);}R.push(q);}return R;};
 const padName=n=>n?esc(n):'<i class="m">unnumbered</i>';
 const netBtn=n=>'<button class="lnk" data-net="'+esc(n)+'">'+esc(n)+'</button>';
-function show(p){sel=p;selRead=null;setHash(p&&{part:p.ref});if(!p){$('info').textContent=HINT;draw();return;}
+function show(p,q){sel=p;selRead=null;setHash(p&&(q?{part:p.ref,pad:q[0]}:{part:p.ref}));if(!p){$('info').textContent=HINT;draw();return;}
  const tag=unident(p)?'<span class="tag" title="Reference designator not yet identified">unidentified</span>':'';
  let h=head(esc(p.ref),tag);
  if(p.val&&p.val!==p.fp)h+='<div class="sub">'+esc(p.val)+'</div>';
@@ -213,7 +218,8 @@ function show(p){sel=p;selRead=null;setHash(p&&{part:p.ref});if(!p){$('info').te
  h+='<dl><dt>Package</dt><dd>'+esc(p.fp)+'</dd><dt>Side</dt><dd>'+(p.side==='F'?'Top':'Bottom')+'</dd>';
  for(const k in p.fields)if(!src.includes(k)&&!HIDDEN_FIELDS.has(k))h+='<dt>'+esc(k)+'</dt><dd>'+fval(p.fields[k])+'</dd>';
  if(src.length)h+='<dt>Source'+(src.length>1?'s':'')+'</dt><dd>'+src.map(k=>fval(p.fields[k])).join('<br>')+'</dd>';
- h+='</dl>'+rdHtml(rdPart(p));
+ if(q)h+='<dt>Clicked</dt><dd>pad '+esc(q[0])+'</dd>';
+ h+='</dl>'+rdHtml(rdPart(p),p,q);
  const R=padRows(p);
  if(R.length){const cnt=L=>new Set(L.filter(q=>q[0]).map(q=>q[0])).size+L.filter(q=>!q[0]).length,   // unnumbered pads count individually
    n=cnt(R.filter(q=>q[7])),c=cnt(R);
@@ -226,7 +232,7 @@ function showNet(n,p,q){selRead=null;selNet=n;sel=p||null;setHash(p?{part:p.ref,
  const pins=[...G.values()].reduce((a,b)=>a+b.length,0);
  let h=head(esc(n),'<span class="m">net</span>')+'<div class="sub m">'+pins+' pin'+(pins!==1?'s':'')+' on '+G.size+' part'+(G.size!==1?'s':'')+'</div>';
  if(p)h+='<dl><dt>Clicked</dt><dd>'+esc(p.ref)+' pad '+esc(q[0])+'</dd></dl>';
- h+=rdHtml(rdNet(n));
+ h+=rdHtml(READ.filter(r=>rdNet(n).includes(r)||atPad(r.black,p,q)),p,q);
  h+='<details open><summary>Parts</summary><div class="grid">'+[...G].map(([r,L])=>'<span>'+esc(r.ref)+'</span><span>'+L.map(padName).join(', ')+'</span>').join('')+'</div></details>';
  $('info').innerHTML=h;draw();}
 function showVia(v){selRead=null;selVia=v;sel=null;selNet=v[3]||null;setHash({via:v[0].toFixed(3)+','+v[1].toFixed(3)});
@@ -256,7 +262,7 @@ cv.onpointermove=e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[e.clie
 cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;
  if(drag&&!drag.m&&e.type==='pointerup'){const X=e.clientX*DPR(),Y=e.clientY*DPR(),pp=pickPad(X,Y);hits=new Set();
   selVia=null;let pv;
-  if(pp&&pp[1][7])showNet(pp[1][7],pp[0],pp[1]);else if(pv=pickVia(X,Y))showVia(pv);else{selNet=null;show(pick(X,Y));}}
+  if(pp&&pp[1][7])showNet(pp[1][7],pp[0],pp[1]);else if(pv=pickVia(X,Y))showVia(pv);else{selNet=null;const pk=pick(X,Y);show(pk,pk&&pp&&pp[0]===pk&&pp[1][0]?pp[1]:undefined);}}
  drag=null;cv.style.cursor='grab';};
 function zoomAt(X,Y,f){const ns=Math.max(.5,Math.min(400*DPR(),sc*f));ox=X-(X-ox)*ns/sc;oy=Y-(Y-oy)*ns/sc;sc=ns;draw();}
 cv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX*DPR(),e.clientY*DPR(),Math.exp(-e.deltaY*0.0015));};
