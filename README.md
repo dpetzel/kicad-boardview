@@ -47,6 +47,9 @@ branch also deploys it to Pages. Workflow inputs: `project-dir` (default `.`), `
 | One | `<site>/` is the viewer; `<site>/<board>-boardview.html` (download) and `<site>/<board>.brd` |
 | Several | `<site>/` lists them; `<site>/<id>/` is a board's viewer, with its download and `.brd` beside it. Each viewer has a switcher to the others |
 
+Each board also gets a `preview.svg`: a small line drawing (outline, part outlines, pads; bottom-side parts faint),
+for link cards elsewhere. `<site>/preview.svg` is the only board's, or with several the first one's.
+
 ## boardview.toml
 
 In the project root. Every key is optional.
@@ -146,6 +149,7 @@ KiCad reads the last *saved* board, so save before building.
 | `kicad_boardview/readings.py` | Loads and checks the known readings |
 | `kicad_boardview/html.py`, `template.html` | The HTML viewer and the data/disclaimer it's filled in with |
 | `kicad_boardview/brd.py` | OpenBoardView `.brd` writer |
+| `kicad_boardview/preview.py` | `preview.svg`, the line-drawing thumbnail |
 | `kicad_boardview/site.py`, `index.html` | `boardview.toml`, the site build and the landing page |
 | `.github/workflows/boardview.yml` | The reusable workflow |
 | `.github/workflows/test.yml` | Builds real boards with every change |
