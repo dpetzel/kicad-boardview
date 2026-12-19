@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Boardview</title>
 <style>
-:root{--bg:#14171a;--panel:#1d2227;--fg:#e6e9ec;--mut:#8b96a0;--acc:#3fb6ff;--pad:#ffd24a;--sel:#ff3b3b;--trk:#ff9f43;--edge:#9be08a;--unk:#ff7a59}
-@media (prefers-color-scheme:light){:root{--bg:#e9ecef;--panel:#fff;--fg:#1c2126;--mut:#5b6670;--acc:#0a6fd1;--pad:#b07a00;--sel:#d90429;--trk:#d9480f;--edge:#2b8a3e;--unk:#d9480f}}
+:root{--bg:#14171a;--panel:#1d2227;--fg:#e6e9ec;--mut:#8b96a0;--acc:#3fb6ff;--pad:#ffd24a;--sel:#ff3b3b;--trk:#ff9f43;--edge:#9be08a;--unk:#ff7a59;--ok:#35d07f;--need:#c792ff}
+@media (prefers-color-scheme:light){:root{--bg:#e9ecef;--panel:#fff;--fg:#1c2126;--mut:#5b6670;--acc:#0a6fd1;--pad:#b07a00;--sel:#d90429;--trk:#d9480f;--edge:#2b8a3e;--unk:#d9480f;--ok:#12803f;--need:#7a3fc4}}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}
 #bar{position:fixed;top:0;left:0;right:0;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);z-index:2;border-bottom:1px solid #0003}
 select{padding:5px 6px;border-radius:6px;border:1px solid #8884;background:var(--bg);color:var(--fg);font:inherit}
@@ -31,6 +31,11 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 #info .grid>:nth-child(odd){font-family:ui-monospace,monospace;color:var(--mut)}
 #info .lnk{border:0;background:none;padding:0;font:inherit;color:var(--acc);cursor:pointer;text-align:left}
 #info .lnk:hover{text-decoration:underline}
+#info .rd{margin-top:6px;padding:6px 8px;border-left:3px solid var(--ok);background:#8881;border-radius:0 6px 6px 0}
+#info .rd.prov{border-left-style:dashed} #info .rd.fault{border-left-color:var(--sel)} #info .rd.need{border-left-color:var(--need)}
+#info .rd.on{background:#8883}
+#info .rd .v{font-size:15px;font-weight:600} #info .rd .st{float:right;font-size:11px;color:var(--mut)}
+#info .pr{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;background:#e03131} #info .pr.k{background:#000;outline:1px solid #999}
 #info .ft{margin-top:8px;color:var(--mut);font-size:12px}
 #hint{position:fixed;right:12px;bottom:12px;color:var(--mut);font-size:12px}
 #warn{border:1px solid var(--sel);color:var(--sel);background:none;border-radius:9px;padding:2px 9px;font:600 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
@@ -46,7 +51,7 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 <select id="rev" title="Board revision" hidden></select>
 <!--NOTICE_BUTTON-->
 <span class="seg"><button id="sF" class="on">Top</button><button id="sB">Bottom</button></span>
-<input id="q" type="text" placeholder="Search ref, value or net…" autocomplete="off">
+<input id="q" type="text" placeholder="Search ref, value, net or reading…" autocomplete="off">
 <span id="photoctl" style="display:flex;gap:10px"><label><input type="checkbox" id="photo"> photo</label><label>opacity <input type="range" id="op" min="0" max="100" value="85"></label></span>
 <label><input type="checkbox" id="pads" checked> pads</label>
 <label><input type="checkbox" id="outl" checked> outlines</label>
@@ -55,13 +60,14 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 <label><input type="checkbox" id="other"> other side</label>
 <label><input type="checkbox" id="mir" checked> mirror bottom</label>
 <label><input type="checkbox" id="unk"> highlight unidentified (REF**, R?)</label>
+<label id="rdctl"><input type="checkbox" id="rd" checked> readings</label>
 <span id="cnt" style="color:var(--mut)"></span></div>
 <canvas id="c"></canvas><div id="info"></div>
 <!--NOTICE-->
 <div id="hint">scroll / pinch = zoom · drag = pan · double-click = fit · F = flip side</div>
 <script>
 /*DATA*/
-const {parts:PARTS,tracks:TRACKS,vias:VIAS,zones:ZONES,outline:OUTLINE,photos:PHOTOS}=BV;
+const {parts:PARTS,tracks:TRACKS,vias:VIAS,zones:ZONES,outline:OUTLINE,photos:PHOTOS}=BV,READ=BV.readings||[];
 const $=id=>document.getElementById(id),cv=$('c'),ctx=cv.getContext('2d'),DPR=()=>devicePixelRatio||1;
 document.title=(BV.name||BV.title)+' boardview';$('ttl').textContent=(BV.name||BV.title)+' boardview';
 {const R=BV.revs||[],rs=$('rev');   // revision switcher: only on the hosted site, where the sibling revisions exist
@@ -70,10 +76,11 @@ document.title=(BV.name||BV.title)+' boardview';$('ttl').textContent=(BV.name||B
   rs.hidden=false;rs.onchange=()=>{location.href=rs.value+(rs.value==='../'?'':location.hash);};}else rs.remove();}   // switching revision keeps the deeplink
 const IMGS={};for(const s in PHOTOS){IMGS[s]=new Image();IMGS[s].onload=()=>draw();IMGS[s].src=PHOTOS[s].src;}
 if(!Object.keys(PHOTOS).length)$('photoctl').remove();
+if(!READ.length)$('rdctl').remove();
 if(!PHOTOS.B&&!PARTS.some(p=>p.side==='B'))$('sB').parentNode.remove();
 const NETS={};for(const p of PARTS)for(const q of p.pads)if(q[7])(NETS[q[7]]=NETS[q[7]]||[]).push(p.ref+'.'+q[0]);
 const NETNAMES=Object.keys(NETS).sort();
-let side='F',sc=3,ox=0,oy=0,sel=null,hits=new Set(),selNet=null,selVia=null;
+let side='F',sc=3,ox=0,oy=0,sel=null,hits=new Set(),selNet=null,selVia=null,selRead=null;
 const unident=p=>/(\*\*|\?)$/.test(p.ref);
 const tht=p=>p.pads.some(q=>q[8]==='tht');   // through-hole pads go through the board: seen from both sides
 const mir=()=>side==='B'&&$('mir').checked?-1:1;
@@ -110,6 +117,33 @@ function drawPart(p,faint){const ACC=css('--acc'),PAD=css('--pad'),SEL=css('--se
  if((!faint||tht(p))&&(($('labs').checked&&sc/DPR()>7)||hit||isSel)){const[X,Y]=S(p.x,p.y),fs=Math.max(10,Math.min(15,sc/DPR()*0.8))*DPR();
   ctx.font=fs+'px system-ui';ctx.fillStyle=isSel||hit?SEL:'#fff';ctx.strokeStyle='#000';ctx.lineWidth=3*DPR();ctx.strokeText(p.ref,X+4,Y-4);ctx.fillText(p.ref,X+4,Y-4);}
  ctx.globalAlpha=1;}
+// known readings: one marker per red-probe pad; the selected reading shows where both probes go
+const rdKind=r=>!r.value?'need':r.type==='fault'?'fault':r.units>1?'good':'prov';
+const RDPADS=new Map();for(const r of READ){const k=r.red.part+'/'+r.red.pad+'/'+r.red.x+'/'+r.red.y;if(!RDPADS.has(k))RDPADS.set(k,[]);RDPADS.get(k).push(r);}
+const seen=q=>q.side===side||q.tht;
+function drawReadings(){if(!$('rd')||!$('rd').checked)return;const OK=css('--ok'),NEED=css('--need'),SEL=css('--sel'),BG=css('--bg'),d=DPR();
+ for(const L of RDPADS.values()){const q=L[0].red;if(!seen(q))continue;const[X,Y]=S(q.x,q.y),K=new Set(L.map(rdKind)),r=Math.max(4,Math.min(9,sc/d*.35))*d;
+  ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.lineWidth=2*d;ctx.strokeStyle=BG;ctx.stroke();
+  if(K.has('good')){ctx.fillStyle=OK;ctx.fill();}else if(K.has('prov')){ctx.fillStyle=BG;ctx.fill();ctx.strokeStyle=OK;ctx.stroke();}
+  else{ctx.fillStyle=K.has('fault')?SEL:BG;ctx.fill();}
+  if(K.has('need')){ctx.beginPath();ctx.arc(X,Y,r+2.5*d,0,7);ctx.strokeStyle=NEED;ctx.lineWidth=2*d;ctx.stroke();}}
+ if(!selRead)return;const P=[[selRead.black,'#000','B'],[selRead.red,'#e03131','R']].filter(p=>p[0]);
+ if(P.length>1){const a=S(P[0][0].x,P[0][0].y),b=S(P[1][0].x,P[1][0].y);ctx.setLineDash([6*d,5*d]);ctx.strokeStyle=css('--fg');ctx.lineWidth=1.5*d;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);}
+ for(const[q,c,t]of P){const[X,Y]=S(q.x,q.y),r=11*d,far=!seen(q);ctx.globalAlpha=far?.45:1;ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2*d;ctx.stroke();
+  ctx.fillStyle='#fff';ctx.font='700 '+12*d+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,X,Y);ctx.textAlign='start';ctx.textBaseline='alphabetic';ctx.globalAlpha=1;}}
+const RDTAG={good:'confirmed',prov:'one unit only',fault:'fault',need:'needs a reading'};
+const probe=q=>esc(q.ref)+' pad '+esc(q.pad)+(q.side!==side&&!q.tht?' ('+(q.side==='F'?'top':'bottom')+')':'');
+function rdHtml(L){if(!L.length)return'';const ord={good:0,prov:0,need:1,fault:2};
+ return'<details open><summary>Known readings</summary>'+[...L].sort((a,b)=>ord[rdKind(a)]-ord[rdKind(b)]).map(r=>{const k=rdKind(r);
+  return'<div class="rd '+k+(r===selRead?' on':'')+'" data-rdbox="'+READ.indexOf(r)+'"><span class="st">'+RDTAG[k]+(r.units>1?' · '+r.units+' units':'')+'</span><span class="v">'+(r.value?esc(r.value):'?')+'</span> <span class="m">'+esc(r.mode)+(r.state?' · '+esc(r.state):'')+'</span>'+
+   '<div>'+esc(r.point)+'</div><div><span class="pr"></span>'+probe(r.red)+(r.black?' &nbsp;<span class="pr k"></span>'+probe(r.black):'')+' &nbsp;<button class="lnk" data-rd="'+READ.indexOf(r)+'">show probes</button></div>'+
+   (r.meaning?'<div class="m">'+esc(r.meaning)+'</div>':'')+'</div>';}).join('')+'</details>';}
+const rdPart=p=>{const i=PARTS.indexOf(p);return READ.filter(r=>r.red.part===i||(r.black&&r.black.part===i));};
+const rdNet=n=>READ.filter(r=>PARTS[r.red.part].pads.some(q=>q[0]===r.red.pad&&q[2]===r.red.x&&q[3]===r.red.y&&q[7]===n));
+function showProbes(r){selRead=r;if($('rd'))$('rd').checked=true;const q=r.red,b=r.black&&(r.black.side===q.side||r.black.tht||q.tht)?r.black:null;if(!seen(q))setSide(q.side);
+ if(b){const f=1.8,w=Math.abs(q.x-b.x),h=Math.abs(q.y-b.y);sc=Math.min(60*DPR(),cv.width/Math.max(1,w*f),cv.height/Math.max(1,h*f));const[cx,cy]=[(q.x+b.x)/2,(q.y+b.y)/2];ox=cv.width/2-mir()*cx*sc;oy=cv.height/2-cy*sc;}
+ else focusAt(q.x,q.y);
+ for(const e of $('info').querySelectorAll('[data-rdbox]'))e.classList.toggle('on',+e.dataset.rdbox===READ.indexOf(r));draw();}
 function draw(){const SEL=css('--sel'),TRK=css('--trk'),EDGE=css('--edge'),ACC=css('--acc');
   const pc=$('photoctl');if(pc){const no=!PHOTOS[side];   // a side without a photo: grey the photo controls out
    $('photo').disabled=$('op').disabled=no;pc.classList.toggle('off',no);pc.title=no?'No photo of the '+(side==='F'?'top':'bottom')+' side':'';}
@@ -127,6 +161,7 @@ function draw(){const SEL=css('--sel'),TRK=css('--trk'),EDGE=css('--edge'),ACC=c
  ctx.strokeStyle=EDGE;ctx.lineWidth=1.5*DPR();for(const o of OUTLINE){path(o);ctx.stroke();}
  for(const p of PARTS)if(p.side!==side&&($('other').checked||tht(p)))drawPart(p,true);   // other side: faint, through-hole parts always
  for(const p of PARTS)if(p.side===side)drawPart(p,false);
+ drawReadings();
  if(selVia){const[X,Y]=S(selVia[0],selVia[1]),r=Math.max(9*DPR(),selVia[2]*sc);   // marker: ring + crosshair
   ctx.strokeStyle=SEL;ctx.lineWidth=2*DPR();ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.stroke();
   ctx.beginPath();ctx.moveTo(X-r*1.8,Y);ctx.lineTo(X-r*1.2,Y);ctx.moveTo(X+r*1.2,Y);ctx.lineTo(X+r*1.8,Y);
@@ -170,7 +205,7 @@ const padRows=p=>{const seen=new Set(),R=[];   // one row per pad number+net; un
  for(const q of p.pads){const k=q[0]+'\0'+q[7];if(!q[0]&&!q[7])continue;if(q[0]){if(seen.has(k))continue;seen.add(k);}R.push(q);}return R;};
 const padName=n=>n?esc(n):'<i class="m">unnumbered</i>';
 const netBtn=n=>'<button class="lnk" data-net="'+esc(n)+'">'+esc(n)+'</button>';
-function show(p){sel=p;setHash(p&&{part:p.ref});if(!p){$('info').textContent=HINT;draw();return;}
+function show(p){sel=p;selRead=null;setHash(p&&{part:p.ref});if(!p){$('info').textContent=HINT;draw();return;}
  const tag=unident(p)?'<span class="tag" title="Reference designator not yet identified">unidentified</span>':'';
  let h=head(esc(p.ref),tag);
  if(p.val&&p.val!==p.fp)h+='<div class="sub">'+esc(p.val)+'</div>';
@@ -178,7 +213,7 @@ function show(p){sel=p;setHash(p&&{part:p.ref});if(!p){$('info').textContent=HIN
  h+='<dl><dt>Package</dt><dd>'+esc(p.fp)+'</dd><dt>Side</dt><dd>'+(p.side==='F'?'Top':'Bottom')+'</dd>';
  for(const k in p.fields)if(!src.includes(k)&&!HIDDEN_FIELDS.has(k))h+='<dt>'+esc(k)+'</dt><dd>'+fval(p.fields[k])+'</dd>';
  if(src.length)h+='<dt>Source'+(src.length>1?'s':'')+'</dt><dd>'+src.map(k=>fval(p.fields[k])).join('<br>')+'</dd>';
- h+='</dl>';
+ h+='</dl>'+rdHtml(rdPart(p));
  const R=padRows(p);
  if(R.length){const cnt=L=>new Set(L.filter(q=>q[0]).map(q=>q[0])).size+L.filter(q=>!q[0]).length,   // unnumbered pads count individually
    n=cnt(R.filter(q=>q[7])),c=cnt(R);
@@ -186,14 +221,15 @@ function show(p){sel=p;setHash(p&&{part:p.ref});if(!p){$('info').textContent=HIN
    R.map(q=>'<span>'+padName(q[0])+'</span><span>'+(q[7]?netBtn(q[7]):'<span class="m">—</span>')+'</span>').join('')+'</div></details>';}
  h+='<div class="ft">'+p.x.toFixed(2)+', '+p.y.toFixed(2)+' mm · '+p.rot+'°</div>';
  $('info').innerHTML=h;draw();}
-function showNet(n,p,q){selNet=n;sel=p||null;setHash(p?{part:p.ref,pad:q[0]}:{net:n});const G=new Map();   // part -> its pads on this net
+function showNet(n,p,q){selRead=null;selNet=n;sel=p||null;setHash(p?{part:p.ref,pad:q[0]}:{net:n});const G=new Map();   // part -> its pads on this net
  for(const r of PARTS)for(const t of r.pads)if(t[7]===n){if(!G.has(r))G.set(r,[]);if(!G.get(r).includes(t[0]))G.get(r).push(t[0]);}
  const pins=[...G.values()].reduce((a,b)=>a+b.length,0);
  let h=head(esc(n),'<span class="m">net</span>')+'<div class="sub m">'+pins+' pin'+(pins!==1?'s':'')+' on '+G.size+' part'+(G.size!==1?'s':'')+'</div>';
  if(p)h+='<dl><dt>Clicked</dt><dd>'+esc(p.ref)+' pad '+esc(q[0])+'</dd></dl>';
+ h+=rdHtml(rdNet(n));
  h+='<details open><summary>Parts</summary><div class="grid">'+[...G].map(([r,L])=>'<span>'+esc(r.ref)+'</span><span>'+L.map(padName).join(', ')+'</span>').join('')+'</div></details>';
  $('info').innerHTML=h;draw();}
-function showVia(v){selVia=v;sel=null;selNet=v[3]||null;setHash({via:v[0].toFixed(3)+','+v[1].toFixed(3)});
+function showVia(v){selRead=null;selVia=v;sel=null;selNet=v[3]||null;setHash({via:v[0].toFixed(3)+','+v[1].toFixed(3)});
  const nv=v[3]?VIAS.filter(w=>w[3]===v[3]).length:1;
  let h=head('Via')+'<dl><dt>Net</dt><dd>'+(v[3]?netBtn(v[3]):'<span class="m">none</span>')+'</dd>'+
   (v[3]?'<dt>Vias on net</dt><dd>'+nv+'</dd>':'')+'<dt>Diameter</dt><dd>'+v[2]+' mm</dd></dl>'+
@@ -201,6 +237,7 @@ function showVia(v){selVia=v;sel=null;selNet=v[3]||null;setHash({via:v[0].toFixe
  $('info').innerHTML=h;draw();}
 $('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.hasAttribute('data-close')){hits=new Set();selNet=null;selVia=null;show(null);}else if(b.hasAttribute('data-link'))copyLink(b);
+ else if(b.dataset.rd)showProbes(READ[+b.dataset.rd]);
  else if(b.dataset.net){selVia=null;showNet(b.dataset.net);}};
 function setSide(s){if(s===side)return;const at=selVia&&S(selVia[0],selVia[1])[0];
  side=s;$('sF').classList.toggle('on',s==='F');$('sB').classList.toggle('on',s==='B');
@@ -224,12 +261,12 @@ cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinc
 function zoomAt(X,Y,f){const ns=Math.max(.5,Math.min(400*DPR(),sc*f));ox=X-(X-ox)*ns/sc;oy=Y-(Y-oy)*ns/sc;sc=ns;draw();}
 cv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX*DPR(),e.clientY*DPR(),Math.exp(-e.deltaY*0.0015));};
 cv.ondblclick=()=>{fit();draw();};
-$('q').oninput=()=>{const t=$('q').value.trim().toLowerCase();hits=new Set();selNet=null;sel=null;selVia=null;setHash(null);
+$('q').oninput=()=>{const t=$('q').value.trim().toLowerCase();hits=new Set();selNet=null;sel=null;selVia=null;selRead=null;setHash(null);
  const nm=NETNAMES.find(n=>n.toLowerCase()===t);if(nm){showNet(nm);return;}
- if(t)for(const p of PARTS)if(p.ref.toLowerCase().includes(t)||p.val.toLowerCase().includes(t))hits.add(p);
+ if(t)for(const p of PARTS)if(p.ref.toLowerCase().includes(t)||p.val.toLowerCase().includes(t)||rdPart(p).some(r=>r.red.part===PARTS.indexOf(p)&&r.point.toLowerCase().includes(t)))hits.add(p);
  if(hits.size&&![...hits].some(p=>p.side===side))setSide([...hits][0].side);
  if(hits.size===1){const p=[...hits][0];focusAt(p.x,p.y);show(p);}else draw();};
-for(const id of['photo','op','pads','outl','labs','trk','other','unk'])if($(id))$(id).oninput=draw;   // photo controls are removed when there are no photos
+for(const id of['photo','op','pads','outl','labs','trk','other','unk','rd'])if($(id))$(id).oninput=draw;   // photo controls are removed when there are no photos
 $('mir').oninput=()=>{fit();draw();};
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',draw);
 addEventListener('resize',()=>{size();fit();draw();});addEventListener('hashchange',openLink);

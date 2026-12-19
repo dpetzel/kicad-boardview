@@ -85,8 +85,10 @@ def build_html(d, photo=True, notice=''):
               .replace('<!--NOTICE-->', notice)
               .replace('/*DATA*/', 'const BV=' + json.dumps(data, separators=(',', ':')) + ';'))
     parts = d['parts']
-    summary = 'parts %d (top %d, bottom %d), pads %d, tracks %d, vias %d, zones %d, nets %d, photos %s, %d KB' % (
+    known = d.get('readings', [])
+    summary = 'parts %d (top %d, bottom %d), pads %d, tracks %d, vias %d, zones %d, nets %d, readings %d (%d needed), photos %s, %d KB' % (
         len(parts), sum(p['side'] == 'F' for p in parts), sum(p['side'] == 'B' for p in parts),
         sum(len(p['pads']) for p in parts), len(d['tracks']), len(d['vias']), len(d['zones']),
-        len({q[7] for p in parts for q in p['pads'] if q[7]}), ','.join(sorted(photos)) or 'none', len(out) // 1024)
+        len({q[7] for p in parts for q in p['pads'] if q[7]}),
+        sum(bool(r['value']) for r in known), sum(not r['value'] for r in known), ','.join(sorted(photos)) or 'none', len(out) // 1024)
     return out, summary

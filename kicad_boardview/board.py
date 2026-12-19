@@ -2,6 +2,8 @@
 import base64, json, math, os, re
 import pcbnew
 
+from . import readings
+
 MM = 1e6
 TOL = 0.25
 _r = lambda v: round(v / MM, 3)
@@ -15,7 +17,7 @@ def load(pcb, derive=True):
                custom pads have shape 'poly' and their copper outline [[x, y], ...] appended; x, y stay the pad anchor
       tracks   [[x1, y1, x2, y2, width, net, side]]       vias  [[x, y, dia, net]]
       zones    [{net, sides, poly}]                        outline [[[x, y], ...], ...]
-      images   {'F'|'B': {png, x, y, w, h}}"""
+      images   {'F'|'B': {png, x, y, w, h}}                 readings readings.load()"""
     board = pcbnew.LoadBoard(pcb)
     parts = []
     for fp in board.GetFootprints():
@@ -83,8 +85,11 @@ def load(pcb, derive=True):
 
     if derive:
         _derive(parts, tracks, vias, zones)
+    known, warnings = readings.load(pcb, parts)
+    for w in warnings:
+        print('warning: ' + w)
     return {'title': os.path.splitext(os.path.basename(pcb))[0], 'parts': parts, 'tracks': tracks, 'vias': vias,
-            'zones': zones, 'outline': outline, 'images': images}
+            'zones': zones, 'outline': outline, 'images': images, 'readings': known}
 
 
 def _images(pcb, board):

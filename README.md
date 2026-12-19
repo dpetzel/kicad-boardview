@@ -86,6 +86,25 @@ info panel). Opening one switches to the right side, zooms to the part and highl
 
 Switching revision keeps the hash; a part or net missing from that revision shows "not found".
 
+## Known readings
+
+`<board dir>/boardview/<board>-readings.csv` holds meter readings for the board. The viewer marks their pads, shows them
+on the part and the net, and **show probes** points out where the red and black probes go. One row per reading:
+
+| Column | What |
+|---|---|
+| `Point` | Plain name, e.g. `5 V rail` (searchable) |
+| `Red`, `Black` | Probe pads as `REF.PAD` (`U3.5`), or `@x/y` in mm for the pad nearest that position, for parts without a unique reference. `Black` may be empty |
+| `Mode`, `State` | e.g. `VDC`, `Ohm`, `Diode`; `powered`, `off` |
+| `Value` | With its unit, e.g. `5.19 V`. Empty on a `good` row: this reading is still needed |
+| `Type` | `good` or `fault` |
+| `Seen on` | Units it was measured on, separated by `;`. One is shown as "one unit only", two or more as "confirmed" |
+| `Meaning` | Shown in the viewer |
+| `Evidence` | Private working notes |
+
+Only the *number* of units is exported: `Seen on` and `Evidence` stay out of the HTML (but not out of a public repo).
+A row whose part or pad isn't on the board is skipped with a warning.
+
 ## Board conventions
 
 * **Photos**: reference images embedded in the board, `Eco1.User` = top, `Eco2.User` = bottom. The bottom is shown
@@ -124,6 +143,7 @@ KiCad reads the last *saved* board, so save before building.
 |---|---|
 | `boardview.py` | Entry point (`site`, `export`) |
 | `kicad_boardview/board.py` | Loads the board through pcbnew into plain data; derives nets |
+| `kicad_boardview/readings.py` | Loads and checks the known readings |
 | `kicad_boardview/html.py`, `template.html` | The HTML viewer and the data/disclaimer it's filled in with |
 | `kicad_boardview/brd.py` | OpenBoardView `.brd` writer |
 | `kicad_boardview/site.py`, `index.html` | `boardview.toml`, the site build and the landing page |
