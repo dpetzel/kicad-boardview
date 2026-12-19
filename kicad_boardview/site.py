@@ -126,15 +126,12 @@ def write_preview(d, out):
 
 
 def _card(b, d):
-    parts = d['parts']
-    # Identified only: parts with no footprint yet can't be counted, so an unidentified count would be too low
-    ident = sum(not p['ref'].endswith(('**', '?')) for p in parts)
-    nets = len({q[7] for p in parts for q in p['pads'] if q[7]})
-    stats = ('%d identified parts, %d nets' % (ident, nets)) if parts else 'Photos only: no parts placed yet'
+    # No part or net counts: they look like progress but don't say what's missing
+    note = '' if d['parts'] else 'Photos only: no parts placed yet'
     e, i, t = html.escape, b['id'], d['title']
-    return ('<li><a class="open" href="%s/"><b>%s</b><span>%s</span></a>'
+    return ('<li><a class="open" href="%s/"><b>%s</b>%s</a>'
             '<span class="dl">Download: <a href="%s/%s-boardview.html" download>HTML</a> · <a href="%s/%s.brd" download>.brd</a></span></li>'
-            % (e(i), e(b['label']), e(stats), e(i), e(t), e(i), e(t)))
+            % (e(i), e(b['label']), '<span>%s</span>' % e(note) if note else '', e(i), e(t), e(i), e(t)))
 
 
 def _landing(cfg, cards):
