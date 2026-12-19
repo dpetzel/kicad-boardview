@@ -127,9 +127,10 @@ def write_preview(d, out):
 
 def _card(b, d):
     parts = d['parts']
-    unident = sum(p['ref'].endswith(('**', '?')) for p in parts)
+    # Identified only: parts with no footprint yet can't be counted, so an unidentified count would be too low
+    ident = sum(not p['ref'].endswith(('**', '?')) for p in parts)
     nets = len({q[7] for p in parts for q in p['pads'] if q[7]})
-    stats = ('%d parts (%d unidentified), %d nets' % (len(parts), unident, nets)) if parts else 'Photos only: no parts placed yet'
+    stats = ('%d identified parts, %d nets' % (ident, nets)) if parts else 'Photos only: no parts placed yet'
     e, i, t = html.escape, b['id'], d['title']
     return ('<li><a class="open" href="%s/"><b>%s</b><span>%s</span></a>'
             '<span class="dl">Download: <a href="%s/%s-boardview.html" download>HTML</a> · <a href="%s/%s.brd" download>.brd</a></span></li>'

@@ -173,7 +173,7 @@ function draw(){const SEL=css('--sel'),TRK=css('--trk'),EDGE=css('--edge'),ACC=c
   ctx.moveTo(X,Y-r*1.8);ctx.lineTo(X,Y-r*1.2);ctx.moveTo(X,Y+r*1.2);ctx.lineTo(X,Y+r*1.8);ctx.stroke();}
  const n=PARTS.filter(p=>p.side===side).length;
  const nu=PARTS.filter(p=>p.side===side&&unident(p)).length;
- $('cnt').textContent=(side==='F'?'top':'bottom')+': '+n+' parts'+(nu?' ('+nu+' unidentified)':'')+' · '+NETNAMES.length+' nets'+(hits.size?' · '+hits.size+' match':'')+(selNet?' · net '+selNet:'');}
+ $('cnt').textContent=(side==='F'?'top':'bottom')+': '+(n-nu)+' identified parts'+' · '+NETNAMES.length+' nets'+(hits.size?' · '+hits.size+' match':'')+(selNet?' · net '+selNet:'');}
 function visible(p){return p.side===side||$('other').checked||tht(p);}
 function pick(X,Y){const[x,y]=W(X,Y);let best=null,ba=1e9;for(const p of PARTS){if(!visible(p))continue;const b=p.bbox;
  if(x>=b[0]-.1&&x<=b[2]+.1&&y>=b[1]-.1&&y<=b[3]+.1){const a=(b[2]-b[0])*(b[3]-b[1])+(p.side===side?0:1e6);if(a<ba){ba=a;best=p;}}}return best;}
