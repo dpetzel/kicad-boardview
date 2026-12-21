@@ -71,8 +71,8 @@ def to_jpeg(png):
     return 'image/png', png
 
 
-def build_html(d, photo=True, notice=''):
-    """d: board.load() output, plus optional name / rev / revs. notice: notice_html(). Returns (html, summary)."""
+def build_html(d, photo=True, notice='', repo=''):
+    """d: board.load() output, plus optional name / rev / revs. notice: notice_html(). repo: project repo URL for a toolbar link. Returns (html, summary)."""
     photos = {}
     for side, im in (d['images'].items() if photo else ()):
         mime, data = to_jpeg(im['png'])
@@ -81,7 +81,9 @@ def build_html(d, photo=True, notice=''):
     data = {k: v for k, v in d.items() if k != 'images'}
     data['photos'] = photos
     tpl = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
-    out = (tpl.replace('<!--NOTICE_BUTTON-->', NOTICE_BUTTON if notice else '')
+    link = ('<a id="repo" href="%s" target="_blank" rel="noopener" title="Source, corrections and contributions on GitHub">GitHub ↗</a>'
+            % html.escape(repo)) if repo else ''
+    out = (tpl.replace('<!--NOTICE_BUTTON-->', (NOTICE_BUTTON if notice else '') + link)
               .replace('<!--NOTICE-->', notice)
               .replace('/*DATA*/', 'const BV=' + json.dumps(data, separators=(',', ':')) + ';'))
     parts = d['parts']

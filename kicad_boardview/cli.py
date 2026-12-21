@@ -46,4 +46,4 @@ def main(argv=None):
     name = a.name or (site.board_name(cfg, b) if b else None)
     if name:
         d['name'] = name
-    site.export(d, a.out or [os.path.join(here, 'boardview')], photo=photo, notice=site.notice_html(cfg))
+    site.export(d, a.out or [os.path.join(here, 'boardview')], photo=photo, notice=site.notice_html(cfg), repo=cfg.get('repo', ''))

@@ -61,7 +61,7 @@ def board_name(cfg, b):
     return None   # the viewer falls back to the board file name
 
 
-def export(d, targets, photo=True, notice=''):
+def export(d, targets, photo=True, notice='', repo=''):
     """Write the viewer and the .brd. targets: directories (both files, default names) or *.html / *.brd paths."""
     stem = d['title']
     done = {}
@@ -75,7 +75,7 @@ def export(d, targets, photo=True, notice=''):
             else:
                 path = os.path.join(t, name)
             if kind not in done:
-                done[kind] = build_html(d, photo=photo, notice=notice) if kind == 'html' else build_brd(d)
+                done[kind] = build_html(d, photo=photo, notice=notice, repo=repo) if kind == 'html' else build_brd(d)
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             write(path, done[kind][0])
             print('%s: %s' % (path, done[kind][1]))
@@ -93,7 +93,7 @@ def build_site(root, out, photo=None, derive=None):
         d = bv.load(b['pcb'], derive=derive)
         if board_name(cfg, b):
             d['name'] = board_name(cfg, b)
-        export(d, [out], photo=photo, notice=notice)
+        export(d, [out], photo=photo, notice=notice, repo=cfg.get('repo', ''))
         shutil.copyfile(os.path.join(out, d['title'] + '-boardview.html'), os.path.join(out, 'index.html'))
         write_preview(d, out)
         return
@@ -105,7 +105,7 @@ def build_site(root, out, photo=None, derive=None):
         if board_name(cfg, b):
             d['name'] = board_name(cfg, b)
         sub = os.path.join(out, b['id'])
-        export(d, [sub], photo=photo, notice=notice)
+        export(d, [sub], photo=photo, notice=notice, repo=cfg.get('repo', ''))
         shutil.copyfile(os.path.join(sub, d['title'] + '-boardview.html'), os.path.join(sub, 'index.html'))
         if write_preview(d, sub) and not root_preview:   # <site>/preview.svg: the first board's
             root_preview = shutil.copyfile(os.path.join(sub, 'preview.svg'), os.path.join(out, 'preview.svg'))
