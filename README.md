@@ -121,7 +121,8 @@ A row whose part or pad isn't on the board is skipped with a warning.
 * **Unidentified parts**: references ending in `**` or `?` (`REF**`, `R?`).
 * **Test points**: single-pad `TP*` parts with a net are exported as `.brd` nails.
 * **Part details**: footprint fields other than the standard ones (`Function`, `Part`, `Notes`, ...) are shown in the
-  viewer, and so is `Datasheet` when it's a web link (local files are left out). A field whose value is a URL is shown as a link; for several, use `Source`, `Source2`, `Source3`, ...
+  viewer, and so is `Datasheet` when it's a web link (local files are left out). Working fields are left out:
+  `Evidence`, `Ref Source`, `KiLib_Generator` and `Sim.*`. A field whose value is a URL is shown as a link; for several, use `Source`, `Source2`, `Source3`, ...
 * Pad-less footprints (outline-only placeholders) are shown in the viewer but left out of the `.brd`.
 
 ## Run it locally

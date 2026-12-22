@@ -9,13 +9,15 @@ TOL = 0.25
 _r = lambda v: round(v / MM, 3)
 SHAPES = {pcbnew.PAD_SHAPE_CIRCLE: 'circle', pcbnew.PAD_SHAPE_OVAL: 'oval'}
 STD_FIELDS = {'Reference', 'Value', 'Footprint', 'Datasheet', 'Description'}
+# Working fields that are not board facts: KiCad generator/simulator data and reverse-engineering provenance
+HIDDEN_FIELDS = {'KiLib_Generator', 'Evidence', 'Ref Source'}
 
 
 def _shown(name, text):
     """Fields for the viewer: the non-standard ones, and Datasheet when it's a web link (not a local file)."""
     if name == 'Datasheet':
         return text.lower().startswith(('http://', 'https://'))
-    return bool(text) and name not in STD_FIELDS
+    return bool(text) and name not in STD_FIELDS and name not in HIDDEN_FIELDS and not name.startswith('Sim.')
 
 
 def load(pcb, derive=True):
