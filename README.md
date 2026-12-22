@@ -98,7 +98,7 @@ on the part and the net, and **show probes** points out where the red and black 
 |---|---|
 | `Point` | Plain name, e.g. `5 V rail` (searchable) |
 | `Red`, `Black` | Probe pads as `REF.PAD` (`U3.5`), or `@x/y` in mm for the pad nearest that position, for parts without a unique reference. `Black` may be empty |
-| `Mode`, `State` | e.g. `VDC`, `Ohm`, `Diode`; `powered`, `off` |
+| `Mode`, `State` | Mode: `Diode`, `Ohm`, `Continuity`, `Capacitance` (or `Cap`), `VDC`, `VAC`, `Thermal` are shown as meter-dial icons with a tooltip; anything else as text. State: `off` or `powered` (shown as an unplugged / plugged-in icon), optionally followed by a note, e.g. `off, Q156 removed` |
 | `Value` | With its unit, e.g. `5.19 V`. Empty on a `good` row: this reading is still needed |
 | `Type` | `good` or `fault` |
 | `Seen on` | Units it was measured on, separated by `;`. One is shown as "one unit only", two or more as "confirmed" |

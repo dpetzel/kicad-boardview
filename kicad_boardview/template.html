@@ -12,8 +12,13 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 .seg{display:inline-flex;border:1px solid #8886;border-radius:6px;overflow:hidden}
 .seg button{border:0;background:transparent;color:var(--fg);padding:5px 12px;cursor:pointer;font:inherit}
 .seg button.on{background:var(--acc);color:#fff}
-#c{position:absolute;top:0;left:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
-#info{position:fixed;left:12px;bottom:12px;background:var(--panel);padding:10px 12px;border-radius:8px;min-width:min(240px,calc(100vw - 48px));max-width:min(360px,calc(100vw - 48px));max-height:45vh;overflow:auto;font-size:13px;line-height:1.5;box-shadow:0 2px 8px #0004}
+#c{position:absolute;top:0;left:0;width:calc(100% - var(--pw,0px));height:100%;display:block;cursor:grab;touch-action:none}
+#side{position:fixed;right:0;bottom:0;top:var(--bh,44px);width:var(--pw,0px);background:var(--panel);border-left:1px solid #0003;box-sizing:border-box;z-index:1;display:flex}
+#side.shut #info{display:none}
+#grip{flex:0 0 6px;cursor:ew-resize;touch-action:none;background:transparent}#grip:hover,#grip.on{background:#8884}
+#tog{position:fixed;top:calc(var(--bh,44px) + 8px);right:calc(var(--pw,0px) + 8px);z-index:2;border:1px solid #8886;border-radius:6px;background:var(--panel);color:var(--fg);font:16px system-ui,sans-serif;width:28px;height:28px;cursor:pointer;line-height:1;padding:0}
+#info{flex:1;min-width:0;padding:10px 12px 14px 8px;overflow:auto;font-size:13px;line-height:1.5}
+#info .bk{border:0;background:none;color:var(--mut);font:16px system-ui,sans-serif;padding:0 4px 0 0;cursor:pointer}#info .bk:hover{color:var(--fg)}
 #info b{color:var(--acc)} #info .m{color:var(--mut)} #info a{color:var(--acc)}
 #info .hd{display:flex;align-items:center;gap:8px}
 #info .ttl{font-size:16px;font-weight:600;color:var(--acc);overflow-wrap:anywhere}
@@ -36,8 +41,9 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 #info .rd.on{background:#8883}
 #info .rd .v{font-size:15px;font-weight:600} #info .rd .st{float:right;font-size:11px;color:var(--mut)}
 #info .pr{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;background:#e03131} #info .pr.k{background:#000;outline:1px solid #999}
+#info .pw{display:inline-flex;vertical-align:-3px;color:var(--mut);cursor:help} #info .pw.on{color:var(--unk)} #info .pw .sym{font-size:14px;line-height:1;font-weight:700;color:inherit}
 #info .ft{margin-top:8px;color:var(--mut);font-size:12px}
-#hint{position:fixed;right:12px;bottom:12px;color:var(--mut);font-size:12px}
+#hint{position:fixed;left:12px;bottom:12px;color:var(--mut);font-size:12px}
 #warn{border:1px solid var(--sel);color:var(--sel);background:none;border-radius:9px;padding:2px 9px;font:600 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 #repo{color:var(--acc);font:600 12px system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 #repo:hover{text-decoration:underline}
@@ -47,7 +53,13 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 #notice h2{margin:0 0 8px;font-size:18px;color:var(--sel)}
 #notice p{margin:8px 0} #notice a{color:var(--acc)}
 #notice button{margin-top:8px;padding:8px 16px;border:0;border-radius:6px;background:var(--sel);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
-@media (max-width:700px){#hint{display:none}}
+@media (max-width:700px){#hint{display:none}
+ #c{width:100%}
+ #side{top:auto;left:0;width:auto;height:var(--sh,45vh);border-left:0;border-top:1px solid #0003;border-radius:12px 12px 0 0;box-shadow:0 -2px 10px #0005;flex-direction:column}
+ #side.shut{height:26px}
+ #grip{flex:0 0 26px;cursor:ns-resize;background:none;display:flex;justify-content:center;align-items:center}#grip::after{content:"";width:40px;height:4px;border-radius:2px;background:#8888}#grip:hover,#grip.on{background:none}
+ #info{padding:0 14px 14px}
+ #tog{display:none}}
 </style></head><body>
 <div id="bar"><b id="ttl">Boardview</b>
 <select id="rev" title="Board revision" hidden></select>
@@ -64,7 +76,7 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 <label><input type="checkbox" id="unk"> highlight unidentified (REF**, R?)</label>
 <label id="rdctl"><input type="checkbox" id="rd" checked> readings</label>
 <span id="cnt" style="color:var(--mut)"></span></div>
-<canvas id="c"></canvas><div id="info"></div>
+<canvas id="c"></canvas><div id="side"><div id="grip" title="Drag to resize"></div><div id="info"></div></div><button id="tog"></button>
 <!--NOTICE-->
 <div id="hint">scroll / pinch = zoom · drag = pan · double-click = fit · F = flip side</div>
 <script>
@@ -93,13 +105,23 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const isUrl=s=>/^https?:\/\/\S+$/i.test(s);
 const fval=v=>isUrl(v)?'<a href="'+esc(v)+'" target="_blank" rel="noopener" title="'+esc(v)+'">'+esc(v.replace(/^https?:\/\/(www\.)?/i,'').split(/[/?#]/)[0])+'</a>':esc(v);
 const srcN=k=>+k.slice(6)||1;   // Source, Source2, Source3 ... -> 1, 2, 3
-function size(){cv.width=innerWidth*DPR();cv.height=innerHeight*DPR();}
+const narrow=()=>matchMedia('(max-width:700px)').matches;
+let PS={w:360,open:true,h:38};try{Object.assign(PS,JSON.parse(localStorage.getItem('bv-panel')||'{}'));}catch(e){}
+const savePS=()=>{try{localStorage.setItem('bv-panel',JSON.stringify(PS));}catch(e){}};
+function layout(){const R=document.documentElement.style;R.setProperty('--bh',$('bar').offsetHeight+'px');$('side').classList.toggle('shut',!PS.open);
+ if(narrow()){R.setProperty('--pw','0px');R.setProperty('--sh',PS.h+'vh');}
+ else{PS.w=Math.max(240,Math.min(PS.w,innerWidth*.6));R.setProperty('--pw',(PS.open?PS.w:0)+'px');}
+ $('tog').textContent=PS.open?'›':'‹';$('tog').title=PS.open?'Hide the details panel':'Show the details panel';}
+function size(){layout();cv.width=cv.clientWidth*DPR();cv.height=innerHeight*DPR();}
+function resizeKeep(){const cx=cv.width/2,cy=cv.height/2;size();ox+=cv.width/2-cx;oy+=cv.height/2-cy;draw();}
+function goBack(){const h=BACK.pop();if(!h)return;goingBack=true;try{history.replaceState(null,'',h);}catch(e){}openLink();goingBack=false;}
 function bounds(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(x,y)=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);};
  for(const o of OUTLINE)for(const p of o)add(p[0],p[1]);const P=PHOTOS[side];if(P&&$('photo').checked){add(P.x,P.y);add(P.x+P.w,P.y+P.h);}
  if(x0>x1)for(const p of PARTS){add(p.bbox[0],p.bbox[1]);add(p.bbox[2],p.bbox[3]);}return[x0,y0,x1,y1];}
-function fit(){const[x0,y0,x1,y1]=bounds(),top=$('bar').offsetHeight*DPR()+8;
- sc=Math.min(cv.width/(x1-x0),(cv.height-top)/(y1-y0))*0.95;
- const left=(cv.width-(x1-x0)*sc)/2;ox=mir()<0?left+x1*sc:left-x0*sc;oy=top+(cv.height-top-(y1-y0)*sc)/2-y0*sc;}
+function visY(){const top=$('bar').offsetHeight*DPR()+8,bot=narrow()&&PS.open?$('side').getBoundingClientRect().top*DPR():cv.height;return[top,Math.max(top+40*DPR(),bot)];}   // board area not under the bar or the bottom sheet
+function fit(){const[x0,y0,x1,y1]=bounds(),[top,bot]=visY();
+ sc=Math.min(cv.width/(x1-x0),(bot-top)/(y1-y0))*0.95;
+ const left=(cv.width-(x1-x0)*sc)/2;ox=mir()<0?left+x1*sc:left-x0*sc;oy=top+(bot-top-(y1-y0)*sc)/2-y0*sc;}
 function path(pts){ctx.beginPath();pts.forEach((p,i)=>{const[X,Y]=S(p[0],p[1]);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath();}
 function drawPart(p,faint){const ACC=css('--acc'),PAD=css('--pad'),SEL=css('--sel'),UNK=css('--unk'),hit=hits.has(p),isSel=p===sel,m=mir(),un=$('unk').checked&&unident(p);
  if(faint){ctx.globalAlpha=.3;}
@@ -133,6 +155,23 @@ function drawReadings(){if(!$('rd')||!$('rd').checked)return;const OK=css('--ok'
  if(P.length>1){const a=S(P[0][0].x,P[0][0].y),b=S(P[1][0].x,P[1][0].y);ctx.setLineDash([6*d,5*d]);ctx.strokeStyle=css('--fg');ctx.lineWidth=1.5*d;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);}
  for(const[q,c,t]of P){const[X,Y]=S(q.x,q.y),r=11*d,far=!seen(q);ctx.globalAlpha=far?.45:1;ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2*d;ctx.stroke();
   ctx.fillStyle='#fff';ctx.font='700 '+12*d+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,X,Y);ctx.textAlign='start';ctx.textBaseline='alphabetic';ctx.globalAlpha=1;}}
+// State column: an unplugged / plugged-in icon with a tooltip instead of a bare 'off' / 'powered'; any extra text (e.g. 'Q156 removed') stays
+const PLUG_OFF='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="1" y="6" width="4" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 10h4M9 14h4" stroke="currentColor" stroke-width="2"/><rect x="13" y="7" width="6" height="10" rx="1.5" fill="currentColor"/><path d="M19 12h4" stroke="currentColor" stroke-width="2"/></svg>',
+ PLUG_ON='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="1" y="6" width="4" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 10h5M2 14h5" stroke="currentColor" stroke-width="2"/><rect x="7" y="7" width="6" height="10" rx="1.5" fill="currentColor"/><path d="M13 12h10" stroke="currentColor" stroke-width="2"/></svg>';
+// Mode column: the meter's dial symbol with a tooltip; unknown modes stay as text
+const SVG=(p,w)=>'<svg viewBox="0 0 24 24" width="'+(w||15)+'" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">'+p+'</svg>';
+const MODES=[[/^diode/i,'Diode mode',SVG('<path d="M1 12h6M17 12h6"/><path d="M7 5v14l10-7z" fill="currentColor"/><path d="M17 5v14"/>')],
+ [/^(ohm|ohms|res|resistance|Ω)$/i,'Resistance (Ω)','<b class="sym">Ω</b>'],
+ [/^cont/i,'Continuity (beep)',SVG('<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>')],
+ [/^(vdc|dc|dcv|v dc)$/i,'DC voltage',SVG('<path d="M2 5l4 14 4-14"/><path d="M13 9h10"/><path d="M13 15h2.5M17.5 15h2M21.5 15h1.5"/>',22)],
+ [/^(vac|ac|acv|v ac)$/i,'AC voltage',SVG('<path d="M2 5l4 14 4-14"/><path d="M13 12c1.5-4 3.5-4 5 0s3.5 4 5 0"/>',22)],
+ [/^(cap|capacitance|farad|f)$/i,'Capacitance',SVG('<path d="M1 12h8M15 12h8"/><path d="M9 4v16M15 4v16" stroke-width="2.5"/>')],
+ [/^thermal/i,'Thermal camera',SVG('<path d="M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0z"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/>')]];
+function modeHtml(md){const M=MODES.find(x=>x[0].test(String(md).trim()));return M?'<span class="pw md" title="'+M[1]+'" role="img" aria-label="'+M[1]+'">'+M[2]+'</span>':esc(md);}
+function stHtml(st){const m=/^\s*(off|unpowered|unplugged|powered|power on|on|live)\b[\s,;:-]*/i.exec(st);if(!m)return esc(st);
+ const on=/^(powered|power on|on|live)$/i.test(m[1]),rest=st.slice(m[0].length).trim(),
+  tip=on?'Powered: measured with the board plugged in and running':'Unplugged: measured with the power off';
+ return '<span class="pw'+(on?' on':'')+'" title="'+tip+'" role="img" aria-label="'+tip+'">'+(on?PLUG_ON:PLUG_OFF)+'</span>'+(rest?' '+esc(rest):'');}
 const RDTAG={good:'confirmed',prov:'one unit only',fault:'fault',need:'needs a reading'};
 const probe=q=>esc(q.ref)+' pad '+esc(q.pad)+(q.side!==side&&!q.tht?' ('+(q.side==='F'?'top':'bottom')+')':'');
 const atPad=(s,p,q)=>!!s&&!!p&&!!q&&PARTS[s.part]===p&&s.pad===q[0]&&s.x===q[2]&&s.y===q[3];
@@ -142,15 +181,44 @@ function rdHtml(L,p,q){if(!L.length)return'';const ord={good:0,prov:0,need:1,fau
  const N=q?['This pad','This pad, black probe','Elsewhere on '+esc(p.ref),'Elsewhere on this net']:null;
  return'<details open><summary>Known readings</summary>'+[...L].sort((a,b)=>(q?rdNear(a,p,q)-rdNear(b,p,q):0)||ord[rdKind(a)]-ord[rdKind(b)]).map(r=>{const k=rdKind(r),g=q?rdNear(r,p,q):null;
   const hd=N&&g!==grp?'<div class="m" style="margin-top:6px">'+N[g]+'</div>':'';grp=g;
-  return hd+'<div class="rd '+k+(r===selRead?' on':'')+'" data-rdbox="'+READ.indexOf(r)+'"><span class="st">'+RDTAG[k]+(r.units>1?' · '+r.units+' units':'')+'</span><span class="v">'+(r.value?esc(r.value):'?')+'</span> <span class="m">'+esc(r.mode)+(r.state?' · '+esc(r.state):'')+'</span>'+
+  return hd+'<div class="rd '+k+(r===selRead?' on':'')+'" data-rdbox="'+READ.indexOf(r)+'"><span class="st">'+RDTAG[k]+(r.units>1?' · '+r.units+' units':'')+'</span><span class="v">'+(r.value?esc(r.value):'?')+'</span> <span class="m">'+modeHtml(r.mode)+(r.state?' · '+stHtml(r.state):'')+'</span>'+
    '<div>'+esc(r.point)+'</div><div><span class="pr"></span>'+probe(r.red)+(r.black?' &nbsp;<span class="pr k"></span>'+probe(r.black):'')+' &nbsp;<button class="lnk" data-rd="'+READ.indexOf(r)+'">show probes</button></div>'+
    (r.meaning?'<div class="m">'+esc(r.meaning)+'</div>':'')+'</div>';}).join('')+'</details>';}
 const rdPart=p=>{const i=PARTS.indexOf(p);return READ.filter(r=>r.red.part===i||(r.black&&r.black.part===i));};
 const rdNet=n=>READ.filter(r=>PARTS[r.red.part].pads.some(q=>q[0]===r.red.pad&&q[2]===r.red.x&&q[3]===r.red.y&&q[7]===n));
 function showProbes(r){selRead=r;if($('rd'))$('rd').checked=true;const q=r.red,b=r.black&&(r.black.side===q.side||r.black.tht||q.tht)?r.black:null;if(!seen(q))setSide(q.side);
- if(b){const f=1.8,w=Math.abs(q.x-b.x),h=Math.abs(q.y-b.y);sc=Math.min(60*DPR(),cv.width/Math.max(1,w*f),cv.height/Math.max(1,h*f));const[cx,cy]=[(q.x+b.x)/2,(q.y+b.y)/2];ox=cv.width/2-mir()*cx*sc;oy=cv.height/2-cy*sc;}
- else focusAt(q.x,q.y);
- for(const e of $('info').querySelectorAll('[data-rdbox]'))e.classList.toggle('on',+e.dataset.rdbox===READ.indexOf(r));draw();}
+ bringIntoView(b?[q,b]:[q]);
+ rdMark();draw();}
+function hideProbes(){selRead=null;rdMark();draw();}
+function rdMark(){const i=selRead?READ.indexOf(selRead):-1;   // highlight the shown reading; its link becomes 'hide probes'
+ for(const e of $('info').querySelectorAll('[data-rdbox]'))e.classList.toggle('on',+e.dataset.rdbox===i);
+ for(const e of $('info').querySelectorAll('button[data-rd]')){const on=+e.dataset.rd===i;e.textContent=on?'hide probes':'show probes';e.title=on?'Hide the probe markers':'Show where the probes go';}}
+// Move the view as little as possible to show these points: no move if already visible, else pan, zooming out only if they don't fit; animated.
+let anim=0;
+function bringIntoView(P){const d=DPR(),m=40*d,[top,bot]=visY(),W=cv.width,xs=P.map(p=>p.x),ys=P.map(p=>p.y);
+ const X0=Math.min(...xs),X1=Math.max(...xs),Y0=Math.min(...ys),Y1=Math.max(...ys);
+ let s2=Math.min(sc,(W-2*m)/Math.max(1e-6,X1-X0),(bot-top-2*m)/Math.max(1e-6,Y1-Y0));
+ const scr=(s,o,p)=>[o[0]+mir()*p.x*s,o[1]+p.y*s];
+ const inView=(s,o)=>P.every(p=>{const[X,Y]=scr(s,o,p);return X>=m&&X<=W-m&&Y>=top+m&&Y<=bot-m;});
+ let o2=[ox,oy];
+ if(s2===sc&&inView(sc,o2)){draw();return;}
+ if(s2!==sc){const cx=(X0+X1)/2,cy=(Y0+Y1)/2;o2=[W/2-mir()*cx*s2,(top+bot)/2-cy*s2];}
+ else{const pts=P.map(p=>scr(sc,o2,p)),px0=Math.min(...pts.map(t=>t[0])),px1=Math.max(...pts.map(t=>t[0])),py0=Math.min(...pts.map(t=>t[1])),py1=Math.max(...pts.map(t=>t[1]));
+  const dx=px0<m?m-px0:px1>W-m?W-m-px1:0,dy=py0<top+m?top+m-py0:py1>bot-m?bot-m-py1:0;o2=[ox+dx,oy+dy];}
+ flyTo(s2,o2);}
+// Smooth zoom-and-pan (van Wijk & Nuij 2003): zoom out, glide, zoom back in; time grows with the distance.
+function flyTo(s2,o2){const id=++anim,W=cv.width,[top,bot]=visY(),Ym=(top+bot)/2,m=mir();
+ const ctr=(s,x,y)=>[(W/2-x)/(m*s),(Ym-y)/s];   // world point at the middle of the visible area
+ const[c0x,c0y]=ctr(sc,ox,oy),[c1x,c1y]=ctr(s2,o2[0],o2[1]),w0=W/sc,w1=W/s2,dx=c1x-c0x,dy=c1y-c0y,u1=Math.hypot(dx,dy),R=1.414,R2=R*R;
+ let S,path;
+ if(u1<1e-6){S=Math.abs(Math.log(w1/w0))/R;const k=w1<w0?-1:1;path=t=>[c0x,c0y,w0*Math.exp(k*R*t*S)];}
+ else{const B=i=>((w1*w1-w0*w0)+(i?-1:1)*R2*R2*u1*u1)/(2*(i?w1:w0)*R2*u1),r=i=>Math.log(Math.sqrt(B(i)*B(i)+1)-B(i)),r0=r(0),r1=r(1);S=(r1-r0)/R;
+  path=t=>{const s=t*S,ch=Math.cosh(r0),u=w0/R2*(ch*Math.tanh(R*s+r0)-Math.sinh(r0));return[c0x+dx*u/u1,c0y+dy*u/u1,w0*ch/Math.cosh(R*s+r0)];};}
+ const set=(cx,cy,w)=>{sc=W/w;ox=W/2-m*cx*sc;oy=Ym-cy*sc;};
+ if(!isFinite(S)||S<1e-3||matchMedia('(prefers-reduced-motion: reduce)').matches){sc=s2;[ox,oy]=o2;draw();return;}
+ const T=Math.max(400,Math.min(1600,S*600)),t0=performance.now(),ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+ const step=t=>{if(id!==anim)return;const k=Math.min(1,(t-t0)/T);if(k<1){set(...path(ease(k)));}else{sc=s2;[ox,oy]=o2;}draw();if(k<1)requestAnimationFrame(step);};
+ requestAnimationFrame(step);}
 function draw(){const SEL=css('--sel'),TRK=css('--trk'),EDGE=css('--edge'),ACC=css('--acc');
   const pc=$('photoctl');if(pc){const no=!PHOTOS[side];   // a side without a photo: grey the photo controls out
    $('photo').disabled=$('op').disabled=no;pc.classList.toggle('off',no);pc.title=no?'No photo of the '+(side==='F'?'top':'bottom')+' side':'';}
@@ -187,14 +255,16 @@ function pickPad(X,Y){if(!$('pads').checked)return null;const[x,y]=W(X,Y);let be
   if(q[1]==='poly'){if(inPoly(x,y,q[9])&&d<bd){bd=d;best=[p,q];}continue;}
   if(d<=Math.max(q[4],q[5])/2+.05&&d<bd){bd=d;best=[p,q];}}return best;}
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[e,f]=P[j];if((b>y)!==(f>y)&&x<a+(y-b)*(e-a)/(f-b))c=!c;}return c;}
+let BACK=[],goingBack=false;
 const HINT='Click a part for details, or a pad, via or track to highlight its net.';
 const HIDDEN_FIELDS=new Set(['KiLib_Generator']);   // tooling metadata, not useful to a reader
-const head=(t,tag)=>'<div class="hd"><span class="ttl">'+t+'</span>'+(tag||'')+'<button class="cp" data-link title="Copy a link that opens this view">copy link</button><button class="x" data-close title="Close">×</button></div>';
+const head=(t,tag)=>'<div class="hd">'+(BACK.length?'<button class="bk" data-back title="Back to the previous view">←</button>':'')+'<span class="ttl">'+t+'</span>'+(tag||'')+'<button class="cp" data-link title="Copy a link that opens this view">copy link</button><button class="x" data-close title="Close">×</button></div>';
 // deeplinks: the URL hash always describes the selection (#part=U3, #part=U3&pad=5, #net=GND, #via=x,y), so the address
 // bar is a shareable link; opening one restores it
 function setHash(o){const h=o?new URLSearchParams(o).toString().replace(/%2C/g,','):'';
+ if(!goingBack&&location.hash.length>1&&location.hash.slice(1)!==h&&BACK[BACK.length-1]!==location.hash){BACK.push(location.hash);if(BACK.length>50)BACK.shift();}
  try{history.replaceState(null,'',h?'#'+h:location.pathname+location.search);}catch(e){}}
-function focusAt(x,y){sc=Math.max(sc,25*DPR());ox=cv.width/2-mir()*x*sc;oy=cv.height/2-y*sc;}
+function focusAt(x,y){sc=Math.max(sc,25*DPR());const[top,bot]=visY();ox=cv.width/2-mir()*x*sc;oy=(top+bot)/2-y*sc;}
 function openLink(){const H=new URLSearchParams(location.hash.slice(1)),pr=H.get('part'),pd=H.get('pad'),n=H.get('net'),v=H.get('via');
  hits=new Set();selNet=null;selVia=null;sel=null;
  const miss=t=>{$('info').innerHTML=head('Not found','')+'<div class="sub m">'+esc(t)+' is not on this board.</div>';draw();};
@@ -245,8 +315,8 @@ function showVia(v){selRead=null;selVia=v;sel=null;selNet=v[3]||null;setHash({vi
   '<div class="ft">'+v[0].toFixed(2)+', '+v[1].toFixed(2)+' mm · press F / Top–Bottom to flip; the via stays in place</div>';
  $('info').innerHTML=h;draw();}
 $('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- if(b.hasAttribute('data-close')){hits=new Set();selNet=null;selVia=null;show(null);}else if(b.hasAttribute('data-link'))copyLink(b);
- else if(b.dataset.rd)showProbes(READ[+b.dataset.rd]);
+ if(b.hasAttribute('data-back')){goBack();}else if(b.hasAttribute('data-close')){hits=new Set();selNet=null;selVia=null;show(null);}else if(b.hasAttribute('data-link'))copyLink(b);
+ else if(b.dataset.rd){const r=READ[+b.dataset.rd];if(selRead===r)hideProbes();else showProbes(r);}
  else if(b.dataset.net){selVia=null;showNet(b.dataset.net);}};
 function setSide(s){if(s===side)return;const at=selVia&&S(selVia[0],selVia[1])[0];
  if(TOPONLY)s='F';side=s;$('sF').classList.toggle('on',s==='F');$('sB').classList.toggle('on',s==='B');
@@ -257,7 +327,7 @@ N.hidden=seen;$('warn').onclick=()=>{N.hidden=false;$('ack').focus();};
 $('ack').onclick=()=>{N.hidden=true;try{localStorage.setItem('bv-notice','1');}catch(e){}};if(!seen)$('ack').focus();}}
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if($('notice')&&!$('notice').hidden)return;if(e.key==='f'||e.key==='F')setSide(side==='F'?'B':'F');});
 const ptr=new Map();let drag=null,pinch=null;
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
+cv.onpointerdown=e=>{anim++;cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
  if(ptr.size===1)drag={x:e.clientX,y:e.clientY,ox,oy,m:false};else if(ptr.size===2){drag=null;const[a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),sc};}cv.style.cursor='grabbing';};
 cv.onpointermove=e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
  if(pinch&&ptr.size===2){const[a,b]=[...ptr.values()],mx=(a[0]+b[0])/2*DPR(),my=(a[1]+b[1])/2*DPR();zoomAt(mx,my,pinch.sc*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d/sc);return;}
@@ -267,7 +337,7 @@ cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinc
   selVia=null;let pv,pt;
   if(pp&&pp[1][7])showNet(pp[1][7],pp[0],pp[1]);else if(pv=pickVia(X,Y))showVia(pv);else if(pt=pickTrack(X,Y))showNet(pt[5]);else{selNet=null;const pk=pick(X,Y);show(pk,pk&&pp&&pp[0]===pk&&pp[1][0]?pp[1]:undefined);}}
  drag=null;cv.style.cursor='grab';};
-function zoomAt(X,Y,f){const ns=Math.max(.5,Math.min(400*DPR(),sc*f));ox=X-(X-ox)*ns/sc;oy=Y-(Y-oy)*ns/sc;sc=ns;draw();}
+function zoomAt(X,Y,f){anim++;const ns=Math.max(.5,Math.min(400*DPR(),sc*f));ox=X-(X-ox)*ns/sc;oy=Y-(Y-oy)*ns/sc;sc=ns;draw();}
 cv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX*DPR(),e.clientY*DPR(),Math.exp(-e.deltaY*0.0015));};
 cv.ondblclick=()=>{fit();draw();};
 $('q').oninput=()=>{const t=$('q').value.trim().toLowerCase();hits=new Set();selNet=null;sel=null;selVia=null;selRead=null;setHash(null);
@@ -278,6 +348,11 @@ $('q').oninput=()=>{const t=$('q').value.trim().toLowerCase();hits=new Set();sel
 for(const id of['photo','op','pads','outl','labs','trk','other','unk','rd'])if($(id))$(id).oninput=draw;   // photo controls are removed when there are no photos
 $('mir').oninput=()=>{fit();draw();};
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',draw);
-addEventListener('resize',()=>{size();fit();draw();});addEventListener('hashchange',openLink);
+$('tog').onclick=()=>{PS.open=!PS.open;savePS();resizeKeep();};
+{const g=$('grip');let st=null;g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);g.classList.add('on');st={x:e.clientX,y:e.clientY,w:PS.w,h:PS.h,m:false};};
+ g.onpointermove=e=>{if(!st)return;if(Math.abs(e.clientX-st.x)+Math.abs(e.clientY-st.y)>3)st.m=true;if(!st.m)return;
+  if(narrow()){PS.open=true;PS.h=Math.max(20,Math.min(90,st.h-(e.clientY-st.y)/innerHeight*100));}else PS.w=st.w-(e.clientX-st.x);resizeKeep();};
+ g.onpointerup=g.onpointercancel=e=>{if(st&&!st.m&&narrow()){PS.open=!PS.open;resizeKeep();}st=null;g.classList.remove('on');savePS();};}
+addEventListener('resize',()=>{if(sel||selNet||selVia)resizeKeep();else{size();fit();draw();}});   // keep a selection in view (phones resize right after load)addEventListener('hashchange',openLink);
 size();fit();if(location.hash.length>1)openLink();else{$('info').textContent=HINT;draw();}
 </script></body></html>
