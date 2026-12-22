@@ -179,12 +179,15 @@ function pick(X,Y){const[x,y]=W(X,Y);let best=null,ba=1e9;for(const p of PARTS){
  if(x>=b[0]-.1&&x<=b[2]+.1&&y>=b[1]-.1&&y<=b[3]+.1){const a=(b[2]-b[0])*(b[3]-b[1])+(p.side===side?0:1e6);if(a<ba){ba=a;best=p;}}}return best;}
 function pickVia(X,Y){if(!$('trk').checked)return null;const[x,y]=W(X,Y),tol=4*DPR()/sc;let best=null,bd=1e9;
  for(const v of VIAS){const d=Math.hypot(x-v[0],y-v[1]);if(d<=Math.max(v[2]/2,2*DPR()/sc)+tol&&d<bd){bd=d;best=v;}}return best;}
+function pickTrack(X,Y){if(!$('trk').checked)return null;const[x,y]=W(X,Y),tol=3*DPR()/sc;let best=null,bd=1e9;   // nearest segment on this side
+ for(const g of TRACKS){if(g[6]!==side||!g[5])continue;const dx=g[2]-g[0],dy=g[3]-g[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-g[0])*dx+(y-g[1])*dy)/L)):0;
+  const d=Math.hypot(x-g[0]-t*dx,y-g[1]-t*dy);if(d<=g[4]/2+tol&&d<bd){bd=d;best=g;}}return best;}
 function pickPad(X,Y){if(!$('pads').checked)return null;const[x,y]=W(X,Y);let best=null,bd=1e9;
  for(const p of PARTS)for(const q of p.pads){if(p.side!==side&&q[8]!=='tht')continue;const d=Math.hypot(x-q[2],y-q[3]);
   if(q[1]==='poly'){if(inPoly(x,y,q[9])&&d<bd){bd=d;best=[p,q];}continue;}
   if(d<=Math.max(q[4],q[5])/2+.05&&d<bd){bd=d;best=[p,q];}}return best;}
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[e,f]=P[j];if((b>y)!==(f>y)&&x<a+(y-b)*(e-a)/(f-b))c=!c;}return c;}
-const HINT='Click a part for details, or a pad or via to highlight its net.';
+const HINT='Click a part for details, or a pad, via or track to highlight its net.';
 const HIDDEN_FIELDS=new Set(['KiLib_Generator']);   // tooling metadata, not useful to a reader
 const head=(t,tag)=>'<div class="hd"><span class="ttl">'+t+'</span>'+(tag||'')+'<button class="cp" data-link title="Copy a link that opens this view">copy link</button><button class="x" data-close title="Close">×</button></div>';
 // deeplinks: the URL hash always describes the selection (#part=U3, #part=U3&pad=5, #net=GND, #via=x,y), so the address
@@ -261,8 +264,8 @@ cv.onpointermove=e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[e.clie
  if(!drag)return;const dx=(e.clientX-drag.x)*DPR(),dy=(e.clientY-drag.y)*DPR();if(Math.abs(dx)+Math.abs(dy)>4)drag.m=true;ox=drag.ox+dx;oy=drag.oy+dy;draw();};
 cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;
  if(drag&&!drag.m&&e.type==='pointerup'){const X=e.clientX*DPR(),Y=e.clientY*DPR(),pp=pickPad(X,Y);hits=new Set();
-  selVia=null;let pv;
-  if(pp&&pp[1][7])showNet(pp[1][7],pp[0],pp[1]);else if(pv=pickVia(X,Y))showVia(pv);else{selNet=null;const pk=pick(X,Y);show(pk,pk&&pp&&pp[0]===pk&&pp[1][0]?pp[1]:undefined);}}
+  selVia=null;let pv,pt;
+  if(pp&&pp[1][7])showNet(pp[1][7],pp[0],pp[1]);else if(pv=pickVia(X,Y))showVia(pv);else if(pt=pickTrack(X,Y))showNet(pt[5]);else{selNet=null;const pk=pick(X,Y);show(pk,pk&&pp&&pp[0]===pk&&pp[1][0]?pp[1]:undefined);}}
  drag=null;cv.style.cursor='grab';};
 function zoomAt(X,Y,f){const ns=Math.max(.5,Math.min(400*DPR(),sc*f));ox=X-(X-ox)*ns/sc;oy=Y-(Y-oy)*ns/sc;sc=ns;draw();}
 cv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX*DPR(),e.clientY*DPR(),Math.exp(-e.deltaY*0.0015));};
