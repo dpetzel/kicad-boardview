@@ -51,7 +51,8 @@ gh workflow run boardview.yml -R you/board
 ```
 
 Only the deployed pages get the tag: not the downloadable HTML, pull request previews or `export` output. Forks don't
-inherit the variable. For a local `site` build, set `BOARDVIEW_GA_ID` in the environment.
+inherit the variable. Clicks on the pages' `.brd` and HTML download links are sent as `file_download` events; direct
+requests for the files can't be counted. For a local `site` build, set `BOARDVIEW_GA_ID` in the environment.
 
 ### Site layout
 
@@ -59,6 +60,8 @@ inherit the variable. For a local `site` build, set `BOARDVIEW_GA_ID` in the env
 |---|---|
 | One | `<site>/` is the viewer; `<site>/<board>-boardview.html` (download) and `<site>/<board>.brd` |
 | Several | `<site>/` lists them; `<site>/<id>/` is a board's viewer, with its download and `.brd` beside it. Each viewer has a switcher to the others |
+
+On the site, each viewer's toolbar has a **Download .brd** link (left out of the downloadable HTML, which works on its own).
 
 Each board also gets a `preview.svg`: a small line drawing (outline, part outlines, pads; bottom-side parts faint),
 for link cards elsewhere. `<site>/preview.svg` is the only board's, or with several the first one's.

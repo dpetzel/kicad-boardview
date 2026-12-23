@@ -3,7 +3,7 @@ import glob, html, os, re, shutil, sys, tomllib
 
 from . import board as bv
 from .brd import build_brd
-from .html import add_analytics, build_html, notice_html, repo_link  # noqa: F401  (notice_html: used by cli)
+from .html import add_analytics, add_brd_link, build_html, notice_html, repo_link  # noqa: F401  (notice_html: used by cli)
 from .preview import build_preview
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -119,9 +119,9 @@ def build_site(root, out, photo=None, derive=None, ga_id=''):
 
 
 def write_index(out, d, ga_id):
-    """<out>/index.html: the exported viewer, plus the analytics tag if there is an ID."""
+    """<out>/index.html: the exported viewer, plus a .brd download link and the analytics tag if there is an ID."""
     with open(os.path.join(out, d['title'] + '-boardview.html'), encoding='utf-8', newline='') as f:
-        write(os.path.join(out, 'index.html'), add_analytics(f.read(), ga_id))
+        write(os.path.join(out, 'index.html'), add_analytics(add_brd_link(f.read(), d['title'] + '.brd'), ga_id))
 
 
 def write_preview(d, out):
