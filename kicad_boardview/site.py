@@ -3,12 +3,13 @@ import glob, html, os, re, shutil, sys, tomllib
 
 from . import board as bv
 from .brd import build_brd
-from .html import build_html, notice_html, repo_link  # noqa: F401  (notice_html: used by cli)
+from .html import add_analytics, build_html, notice_html, repo_link  # noqa: F401  (notice_html: used by cli)
 from .preview import build_preview
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = 'boardview.toml'
 REV = re.compile(r'\d+(\.\d+)*')
+GA_ID = re.compile(r'G-[A-Z0-9]+')
 
 
 def load_config(root, discover=True):
@@ -82,7 +83,10 @@ def export(d, targets, photo=True, notice='', repo=''):
     return {k: v[1] for k, v in done.items()}
 
 
-def build_site(root, out, photo=None, derive=None):
+def build_site(root, out, photo=None, derive=None, ga_id=''):
+    """ga_id: Google Analytics ID for the site's pages (every index.html). The downloadable viewers never get it."""
+    if ga_id and not GA_ID.fullmatch(ga_id):
+        sys.exit('not a Google Analytics measurement ID (G-XXXXXXXXXX): %r' % ga_id)
     cfg = load_config(root)
     photo = cfg.get('photo', True) if photo is None else photo
     derive = not cfg.get('kicad_nets_only', False) if derive is None else derive
@@ -94,7 +98,7 @@ def build_site(root, out, photo=None, derive=None):
         if board_name(cfg, b):
             d['name'] = board_name(cfg, b)
         export(d, [out], photo=photo, notice=notice, repo=cfg.get('repo', ''))
-        shutil.copyfile(os.path.join(out, d['title'] + '-boardview.html'), os.path.join(out, 'index.html'))
+        write_index(out, d, ga_id)
         write_preview(d, out)
         return
     nav = [{'id': b['id'], 'label': b['label'], 'href': '../%s/' % b['id']} for b in boards]
@@ -106,12 +110,18 @@ def build_site(root, out, photo=None, derive=None):
             d['name'] = board_name(cfg, b)
         sub = os.path.join(out, b['id'])
         export(d, [sub], photo=photo, notice=notice, repo=cfg.get('repo', ''))
-        shutil.copyfile(os.path.join(sub, d['title'] + '-boardview.html'), os.path.join(sub, 'index.html'))
+        write_index(sub, d, ga_id)
         if write_preview(d, sub) and not root_preview:   # <site>/preview.svg: the first board's
             root_preview = shutil.copyfile(os.path.join(sub, 'preview.svg'), os.path.join(out, 'preview.svg'))
         cards.append(_card(b, d))
-    write(os.path.join(out, 'index.html'), _landing(cfg, cards))
+    write(os.path.join(out, 'index.html'), add_analytics(_landing(cfg, cards), ga_id))
     print('%s: %d boards (%s)' % (os.path.join(out, 'index.html'), len(boards), ', '.join(b['id'] for b in boards)))
+
+
+def write_index(out, d, ga_id):
+    """<out>/index.html: the exported viewer, plus the analytics tag if there is an ID."""
+    with open(os.path.join(out, d['title'] + '-boardview.html'), encoding='utf-8', newline='') as f:
+        write(os.path.join(out, 'index.html'), add_analytics(f.read(), ga_id))
 
 
 def write_preview(d, out):

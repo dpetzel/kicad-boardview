@@ -19,10 +19,19 @@ your own board, your own measurements and the manufacturers' datasheets before y
 </div></div>'''
 NOTICE_BUTTON = '<button id="warn" title="Read the disclaimer">⚠ Unofficial · incomplete</button>'
 
+GA_TAG = '''<script async src="https://www.googletagmanager.com/gtag/js?id=%s"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','%s');</script>
+'''
+
 
 def repo_link(url):
     e = html.escape
     return '<a href="%s" target="_blank" rel="noopener">%s</a>' % (e(url), e(url.split('://', 1)[-1].rstrip('/')))
+
+
+def add_analytics(page, ga_id):
+    """page with the Google Analytics tag for ga_id in its <head>; unchanged without one."""
+    return page.replace('</head>', GA_TAG % (ga_id, ga_id) + '</head>', 1) if ga_id else page
 
 
 def notice_html(cfg):
@@ -83,7 +92,8 @@ def build_html(d, photo=True, notice='', repo=''):
     tpl = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
     link = ('<a id="repo" href="%s" target="_blank" rel="noopener" title="Source, corrections and contributions on GitHub">GitHub ↗</a>'
             % html.escape(repo)) if repo else ''
-    out = (tpl.replace('<!--NOTICE_BUTTON-->', (NOTICE_BUTTON if notice else '') + link)
+    out = (tpl.replace('<!--TITLE-->', html.escape(d.get('name') or d['title']))
+              .replace('<!--NOTICE_BUTTON-->', (NOTICE_BUTTON if notice else '') + link)
               .replace('<!--NOTICE-->', notice)
               .replace('/*DATA*/', 'const BV=' + json.dumps(data, separators=(',', ':')) + ';'))
     parts = d['parts']

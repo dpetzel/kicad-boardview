@@ -40,6 +40,19 @@ Every pull request builds the site and attaches it to the run as the `boardview`
 branch also deploys it to Pages. Workflow inputs: `project-dir` (default `.`), `tool-ref` (default `main`),
 `kicad-image` (default `kicad/kicad:10.0`), `deploy` (default `true`).
 
+### Analytics (optional)
+
+Sites have no tracking by default. To add Google Analytics to yours, set your measurement ID as an Actions variable in
+the board repo, then rebuild:
+
+```sh
+gh variable set BOARDVIEW_GA_ID -R you/board --body G-XXXXXXXXXX
+gh workflow run boardview.yml -R you/board
+```
+
+Only the deployed pages get the tag: not the downloadable HTML, pull request previews or `export` output. Forks don't
+inherit the variable. For a local `site` build, set `BOARDVIEW_GA_ID` in the environment.
+
 ### Site layout
 
 | Boards | Site |

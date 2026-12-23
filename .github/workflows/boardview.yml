@@ -12,6 +12,8 @@
 #
 #   pull request          -> the site is attached to the run as the "boardview" artifact, for review
 #   push to the default branch -> also deployed to GitHub Pages
+#
+# Optional: set the Actions variable BOARDVIEW_GA_ID in the board repo to add Google Analytics to its deployed site.
 name: boardview
 
 on:
@@ -52,6 +54,9 @@ jobs:
           ref: ${{ inputs.tool-ref }}
           path: .kicad-boardview
       - name: Build boardview site
+        env:
+          # Optional: the calling repo's own Actions variable. Deployed builds only, never pull request previews.
+          BOARDVIEW_GA_ID: ${{ inputs.deploy && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && vars.BOARDVIEW_GA_ID || '' }}
         run: python3 .kicad-boardview/boardview.py site -C "project/${{ inputs.project-dir }}" -o _site
       - uses: actions/upload-artifact@v7
         with:
