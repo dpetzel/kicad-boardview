@@ -3,7 +3,7 @@ import glob, html, os, re, shutil, sys, tomllib
 
 from . import board as bv
 from .brd import build_brd
-from .html import add_analytics, add_brd_link, build_html, notice_html, repo_link  # noqa: F401  (notice_html: used by cli)
+from .html import add_analytics, add_brd_link, build_html, notice_html, repo_link, sources_text  # noqa: F401  (notice_html: used by cli)
 from .preview import build_preview
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,10 +83,13 @@ def export(d, targets, photo=True, notice='', repo=''):
     return {k: v[1] for k, v in done.items()}
 
 
-def build_site(root, out, photo=None, derive=None, ga_id=''):
-    """ga_id: Google Analytics ID for the site's pages (every index.html). The downloadable viewers never get it."""
+def build_site(root, out, photo=None, derive=None, ga_id='', privacy_url=''):
+    """ga_id: Google Analytics ID for the site's pages (every index.html). The downloadable viewers never get it.
+    privacy_url: linked from the same pages."""
     if ga_id and not GA_ID.fullmatch(ga_id):
         sys.exit('not a Google Analytics measurement ID (G-XXXXXXXXXX): %r' % ga_id)
+    if privacy_url and not re.match(r'https?://', privacy_url):
+        sys.exit('not a web address: %r' % privacy_url)
     cfg = load_config(root)
     photo = cfg.get('photo', True) if photo is None else photo
     derive = not cfg.get('kicad_nets_only', False) if derive is None else derive
@@ -98,7 +101,7 @@ def build_site(root, out, photo=None, derive=None, ga_id=''):
         if board_name(cfg, b):
             d['name'] = board_name(cfg, b)
         export(d, [out], photo=photo, notice=notice, repo=cfg.get('repo', ''))
-        write_index(out, d, ga_id)
+        write_index(out, d, ga_id, privacy_url)
         write_preview(d, out)
         return
     nav = [{'id': b['id'], 'label': b['label'], 'href': '../%s/' % b['id']} for b in boards]
@@ -110,18 +113,18 @@ def build_site(root, out, photo=None, derive=None, ga_id=''):
             d['name'] = board_name(cfg, b)
         sub = os.path.join(out, b['id'])
         export(d, [sub], photo=photo, notice=notice, repo=cfg.get('repo', ''))
-        write_index(sub, d, ga_id)
+        write_index(sub, d, ga_id, privacy_url)
         if write_preview(d, sub) and not root_preview:   # <site>/preview.svg: the first board's
             root_preview = shutil.copyfile(os.path.join(sub, 'preview.svg'), os.path.join(out, 'preview.svg'))
         cards.append(_card(b, d))
-    write(os.path.join(out, 'index.html'), add_analytics(_landing(cfg, cards), ga_id))
+    write(os.path.join(out, 'index.html'), add_analytics(_landing(cfg, cards), ga_id, privacy_url))
     print('%s: %d boards (%s)' % (os.path.join(out, 'index.html'), len(boards), ', '.join(b['id'] for b in boards)))
 
 
-def write_index(out, d, ga_id):
+def write_index(out, d, ga_id, privacy_url):
     """<out>/index.html: the exported viewer, plus a .brd download link and the analytics tag if there is an ID."""
     with open(os.path.join(out, d['title'] + '-boardview.html'), encoding='utf-8', newline='') as f:
-        write(os.path.join(out, 'index.html'), add_analytics(add_brd_link(f.read(), d['title'] + '.brd'), ga_id))
+        write(os.path.join(out, 'index.html'), add_analytics(add_brd_link(f.read(), d['title'] + '.brd'), ga_id, privacy_url))
 
 
 def write_preview(d, out):
@@ -152,12 +155,11 @@ def _landing(cfg, cards):
     if n:
         tm = (' "%s" is a trademark of %s; this project\nis not affiliated with it.' % (e(n['trademark']), e(n['maker']))
               if n.get('trademark') else '')
-        warn = ('<div class="warn"><p><b>⚠ Unofficial, incomplete and possibly wrong.</b> Not made, endorsed or checked by %s,\n'
-                'and not based on official schematics or layout files.%s Reverse engineered by an untrained hobbyist from photos and\n'
+        warn = ('<div class="warn"><p><b>⚠ Unofficial, incomplete and possibly wrong.</b> Not made, endorsed or checked by %s%s%s Reverse engineered by an untrained hobbyist from photos and\n'
                 'multimeter probing. Many parts are unidentified and most nets are untraced; positions, values, part numbers and\n'
                 'connections may be wrong, and your board may differ. Board-level repair can destroy hardware and can be dangerous:\n'
                 'check everything against your own board, your own measurements and the manufacturers\' datasheets. Provided "as is"\n'
-                'with no warranty of any kind.</p></div>' % (e(n['maker']), tm))
+                'with no warranty of any kind.</p></div>' % (e(n['maker']), sources_text(n).replace('and is not', 'and not'), tm))
     page = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read()
     for k, v in (('TITLE', e(title)), ('INTRO', '<p class="m">%s</p>' % cfg['intro'].strip() if cfg.get('intro') else ''),
                  ('BOARDS', '\n'.join(cards)), ('WARN', warn),

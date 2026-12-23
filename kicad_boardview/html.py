@@ -6,8 +6,7 @@ PHOTO_WIDTH = 1800
 
 NOTICE = '''<div id="notice" role="dialog" aria-modal="true" aria-labelledby="ntitle"><div>
 <h2 id="ntitle">⚠ Unofficial, incomplete and possibly wrong</h2>
-<p><b>Not official.</b> This boardview is not made, endorsed or checked by {maker}, and is not based on
-official schematics or layout files.{trademark}</p>
+<p><b>Not official.</b> This boardview is not made, endorsed or checked by {maker}{sources}{trademark}</p>
 <p><b>Made by a hobbyist.</b> It was reverse engineered by an untrained hobbyist from photos and multimeter probing,
 not by an electronics professional.</p>
 <p><b>Incomplete and possibly wrong.</b> Many parts are unidentified and most nets are untraced. Positions, values,
@@ -19,8 +18,12 @@ your own board, your own measurements and the manufacturers' datasheets before y
 </div></div>'''
 NOTICE_BUTTON = '<button id="warn" title="Read the disclaimer">⚠ Unofficial · incomplete</button>'
 
+# No analytics or ad cookies in the EEA, the UK and Switzerland: the site doesn't ask for consent
+CONSENT_REGIONS = ('AT BE BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE GB CH').split()
 GA_TAG = '''<script async src="https://www.googletagmanager.com/gtag/js?id=%s"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','%s');
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
+gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',region:%s});
+gtag('js',new Date());gtag('config','%s');
 addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[download]');if(!a)return;const f=decodeURIComponent(a.pathname.split('/').pop());
 gtag('event','file_download',{file_name:f,file_extension:f.split('.').pop(),link_url:a.href,link_text:a.textContent});});</script>
 '''
@@ -37,10 +40,19 @@ def add_brd_link(page, name):
     return page.replace('<!--SITE_LINKS-->', link, 1)
 
 
-def add_analytics(page, ga_id):
-    """page with the Google Analytics tag for ga_id in its <head> (it also counts clicks on download links); unchanged
-    without one."""
-    return page.replace('</head>', GA_TAG % (ga_id, ga_id) + '</head>', 1) if ga_id else page
+def add_analytics(page, ga_id, privacy_url=''):
+    """page with the Google Analytics tag for ga_id in its <head> (it also counts clicks on download links) and a link to
+    the privacy policy, if there is one; unchanged without an ID."""
+    if not ga_id:
+        return page
+    if privacy_url:
+        page = page.replace('<!--PRIVACY-->', ' <a id="privacy" href="%s">Privacy</a>' % html.escape(privacy_url), 1)
+    return page.replace('</head>', GA_TAG % (ga_id, json.dumps(CONSENT_REGIONS), ga_id) + '</head>', 1)
+
+
+def sources_text(n):
+    """The rest of the "not made, endorsed or checked by <maker>" sentence: what the board is based on."""
+    return '. ' + n['sources'].strip() if n.get('sources') else ', and is not based on\nofficial schematics or layout files.'
 
 
 def notice_html(cfg):
@@ -52,7 +64,7 @@ def notice_html(cfg):
     tm = (' "%s" is a trademark of %s; this project is not affiliated\nwith it.' % (e(n['trademark']), e(n['maker']))
           if n.get('trademark') else '')
     repo = ('\n<p>Found a mistake? Corrections are welcome at\n%s.</p>' % repo_link(cfg['repo'])) if cfg.get('repo') else ''
-    return NOTICE.format(maker=e(n['maker']), trademark=tm, repo=repo)
+    return NOTICE.format(maker=e(n['maker']), sources=sources_text(n), trademark=tm, repo=repo)
 
 
 def to_jpeg(png):

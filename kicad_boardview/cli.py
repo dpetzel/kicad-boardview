@@ -2,7 +2,8 @@
 
   boardview.py site   [-C DIR] [-o OUT] [--photo | --no-photo] [--kicad-nets-only]
       Build the project's site as CI does (default OUT: DIR/_site). DIR holds boardview.toml (optional) and the boards.
-      With the environment variable BOARDVIEW_GA_ID set, the site's pages get that Google Analytics tag.
+      With the environment variable BOARDVIEW_GA_ID set, the site's pages get that Google Analytics tag,
+      and a link to the privacy policy at BOARDVIEW_PRIVACY_URL.
   boardview.py export BOARD.kicad_pcb [-o DIR | FILE.html | FILE.brd]... [--name NAME] [--photo | --no-photo]
                       [--kicad-nets-only]
       Export one board (default: BOARD dir/boardview/). Settings come from a boardview.toml next to the board or in
@@ -35,7 +36,8 @@ def main(argv=None):
     if a.cmd == 'site':
         root = os.path.abspath(a.root)
         site.build_site(root, a.out or os.path.join(root, '_site'), photo=a.photo, derive=derive,
-                        ga_id=os.environ.get('BOARDVIEW_GA_ID', '').strip())
+                        ga_id=os.environ.get('BOARDVIEW_GA_ID', '').strip(),
+                        privacy_url=os.environ.get('BOARDVIEW_PRIVACY_URL', '').strip())
         return
     pcb = os.path.abspath(a.pcb)
     here = os.path.dirname(pcb)
