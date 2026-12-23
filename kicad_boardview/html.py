@@ -20,7 +20,9 @@ your own board, your own measurements and the manufacturers' datasheets before y
 NOTICE_BUTTON = '<button id="warn" title="Read the disclaimer">⚠ Unofficial · incomplete</button>'
 
 GA_TAG = '''<script async src="https://www.googletagmanager.com/gtag/js?id=%s"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','%s');</script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','%s');
+addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[download]');if(!a)return;const f=decodeURIComponent(a.pathname.split('/').pop());
+gtag('event','file_download',{file_name:f,file_extension:f.split('.').pop(),link_url:a.href,link_text:a.textContent});});</script>
 '''
 
 
@@ -29,8 +31,15 @@ def repo_link(url):
     return '<a href="%s" target="_blank" rel="noopener">%s</a>' % (e(url), e(url.split('://', 1)[-1].rstrip('/')))
 
 
+def add_brd_link(page, name):
+    """A viewer page with a toolbar link to download name, the .brd beside it on the site."""
+    link = '<a id="brd" href="%s" download title="Download the board for OpenBoardView">Download .brd</a>' % html.escape(name)
+    return page.replace('<!--SITE_LINKS-->', link, 1)
+
+
 def add_analytics(page, ga_id):
-    """page with the Google Analytics tag for ga_id in its <head>; unchanged without one."""
+    """page with the Google Analytics tag for ga_id in its <head> (it also counts clicks on download links); unchanged
+    without one."""
     return page.replace('</head>', GA_TAG % (ga_id, ga_id) + '</head>', 1) if ga_id else page
 
 
