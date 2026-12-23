@@ -47,12 +47,14 @@ the board repo, then rebuild:
 
 ```sh
 gh variable set BOARDVIEW_GA_ID -R you/board --body G-XXXXXXXXXX
+gh variable set BOARDVIEW_PRIVACY_URL -R you/board --body https://example.com/privacy   # linked from the same pages
 gh workflow run boardview.yml -R you/board
 ```
 
 Only the deployed pages get the tag: not the downloadable HTML, pull request previews or `export` output. Forks don't
-inherit the variable. Clicks on the pages' `.brd` and HTML download links are sent as `file_download` events; direct
-requests for the files can't be counted. For a local `site` build, set `BOARDVIEW_GA_ID` in the environment.
+inherit the variables. In the EEA, the UK and Switzerland the tag runs without cookies (consent mode, denied by default),
+since the pages don't ask for consent. Clicks on the pages' `.brd` and HTML download links are sent as `file_download`
+events; direct requests for the files can't be counted. For a local `site` build, set `BOARDVIEW_GA_ID` in the environment.
 
 ### Site layout
 
@@ -80,6 +82,9 @@ intro = """HTML paragraph for the landing page (several boards only)."""
 [notice]                                # the disclaimer dialog; leave the table out for none
 maker = "Raspberry Pi Ltd"              # "not made, endorsed or checked by <maker>"
 trademark = "Raspberry Pi"              # optional: '"<trademark>" is a trademark of <maker>; ...'
+
+sources = "Net names come from the published <a href=\"https://...\">schematic</a>."   # optional HTML: say so if you used
+                                        # official documents; replaces "not based on official schematics or layout files"
 
 [[board]]                               # repeat per board; leave out to discover them (below)
 pcb = "1.5/pi4_rev_1.5.kicad_pcb"

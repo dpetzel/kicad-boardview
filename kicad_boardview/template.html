@@ -45,8 +45,8 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 #info .ft{margin-top:8px;color:var(--mut);font-size:12px}
 #hint{position:fixed;left:12px;bottom:12px;color:var(--mut);font-size:12px}
 #warn{border:1px solid var(--sel);color:var(--sel);background:none;border-radius:9px;padding:2px 9px;font:600 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-#repo,#brd{color:var(--acc);font:600 12px system-ui,sans-serif;text-decoration:none;white-space:nowrap}
-#repo:hover,#brd:hover{text-decoration:underline}
+#repo,#brd,#privacy{color:var(--acc);font:600 12px system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+#repo:hover,#brd:hover,#privacy:hover{text-decoration:underline}
 #notice{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:#000a}
 #notice[hidden]{display:none}
 #notice>div{background:var(--panel);border:2px solid var(--sel);border-radius:10px;padding:18px 20px;max-width:560px;max-height:calc(100vh - 32px);overflow:auto;line-height:1.5;box-sizing:border-box}
@@ -63,7 +63,7 @@ label{display:flex;gap:6px;align-items:center;color:var(--mut)}
 </style></head><body>
 <div id="bar"><b id="ttl">Boardview</b>
 <select id="rev" title="Board revision" hidden></select>
-<!--NOTICE_BUTTON--><!--SITE_LINKS-->
+<!--NOTICE_BUTTON--><!--SITE_LINKS--><!--PRIVACY-->
 <span class="seg"><button id="sF" class="on">Top</button><button id="sB">Bottom</button></span>
 <input id="q" type="text" placeholder="Search ref, value, net or reading…" autocomplete="off">
 <span id="photoctl" style="display:flex;gap:10px"><label><input type="checkbox" id="photo"> photo</label><label>opacity <input type="range" id="op" min="0" max="100" value="85"></label></span>
